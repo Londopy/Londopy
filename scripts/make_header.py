@@ -68,14 +68,21 @@ MAP = (12, 12, W - 12, H - 70)  # the area the routes draw in, above the band
 # lines, and San Antonio Ridge traced over 3DEP lidar where there's no trail.
 ROUTES_URL = ("https://raw.githubusercontent.com/Londopy/baldy-closure-routes/"
               "31c124e9f143a1a316c2234de247c36af9d6c7c1/maps/routes.json")
-# each route here and the start of its name in that file
+# each route here and the starts of the names of the lines in that file it
+# follows, in order from the trailhead
 ROUTE_NAMES = {
-    "north-backbone": "North Backbone:",
-    "san-antonio-ridge": "San Antonio Ridge:",
-    "bear-canyon": "Mt. Baldy Trail / Bear Canyon",
-    "ski-hut": "Baldy Bowl / Ski Hut Trail",
-    "devils-backbone": "Devils Backbone",
+    "north-backbone": ["North Backbone:"],
+    "san-antonio-ridge": ["San Antonio Ridge:"],
+    "bear-canyon": ["Mt. Baldy Trail / Bear Canyon"],
+    "ski-hut": ["Baldy Bowl / Ski Hut Trail"],
+    "devils-backbone": ["Devils Backbone"],
 }
+# Routes that start on the map rather than off its edge, at a named point in
+# that file, and which side of its mark the name goes. The Bowl starts at
+# Manker Flat, up the Falls Road's paved first stretch (not in the file, so a
+# straight step) to the Ski Hut Trail; the Backbone at Baldy Notch, the top
+# of the ski lift and the Notch road.
+TRAILHEADS = {"ski-hut": ("Manker Flat", -1), "devils-backbone": ("Baldy Notch", 1)}
 # The lidar high point reads 10,068 ft; the chip shows the published height.
 SUMMIT = dict(name="Mt. Baldy", point="Mt. Baldy", ele_ft=10064)
 TERRAIN_TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
@@ -85,22 +92,23 @@ TILE_ZOOM = 13  # about 16 m a pixel here, finer than the 18 m sheet
 # line style, and two waypoints. A waypoint is (project, its number: a
 # badges/ file for monthly downloads or None for stars, how far down the
 # route's visible length from the summit, 0 to 1, and which label column it
-# goes in: -1 left of the mountain, 1 right).
+# goes in: a key of COLUMNS).
 ROUTES = [
     dict(id="climbing", route="north-backbone", name="North Backbone", style="solid",
          wps=[("whumpf", None, 0.35, 1), ("ropesim", "ropesim", 0.75, 1)]),
     dict(id="medicine", route="bear-canyon", name="Bear Canyon", style="dashed",
          wps=[("DiresQ", None, 0.4, -1), ("drugdose", "drugdose", 0.75, -1)]),
     dict(id="systems", route="devils-backbone", name="Devils Backbone", style="cased",
-         wps=[("HideDesktopApps", "hide-desktop-apps", 0.35, 1), ("capture-bypass", None, 0.75, 1)]),
+         wps=[("HideDesktopApps", "hide-desktop-apps", 0.25, 1), ("capture-bypass", None, 0.6, 1)]),
     dict(id="security", route="san-antonio-ridge", name="San Antonio Ridge", style="dotted",
          wps=[("nxtls", None, 0.6, -1), ("deadpoint", "deadpoint", 0.78, -1)]),
     dict(id="devtools", route="ski-hut", name="Baldy Bowl", style="dashdot",
-         wps=[("nexium", None, 0.85, 1), ("patchnotes", "patchnotes", 0.97, 1)]),
+         wps=[("nexium", None, 0.8, 1), ("patchnotes", "patchnotes", 0.9, 1)]),
 ]
-# The label columns: the left one's right edge and the right one's left edge,
-# clear of every route, and how high each may start (the left one below the
-# title block). Labels stack down each column in order, 21 px apart.
+# The label columns, keyed by side: a negative key's x is its labels' right
+# edge, a positive key's their left edge, each clear of every route, with how
+# high it may start: -1 left of the mountain (below the title block), 1 right
+# of it. Labels stack down each column in order, 21 px apart.
 COLUMNS = {-1: dict(x=530, top=178), 1: dict(x=810, top=24)}
 # boxes the labels must stay clear of: the summit chip (x, y, w, h), the title block
 SUMMIT_CHIP = (SUMMIT_PX[0] - 188, SUMMIT_PX[1] - 110, 176, 38)
@@ -426,12 +434,18 @@ def fetch_routes():
     lon, lat = src["points"][SUMMIT["point"]]["lonlat"]
     top = (lat, lon)
     lines = {}
-    for key, prefix in ROUTE_NAMES.items():
-        matches = [r for r in src["routes"] if r["name"].startswith(prefix)]
-        if len(matches) != 1:
-            raise ValueError(f"{len(matches)} routes in routes.json start with {prefix!r}")
+    for key, prefixes in ROUTE_NAMES.items():
         line = []
-        for part in matches[0]["lines"]:
+        if key in TRAILHEADS:
+            lon, lat = src["points"][TRAILHEADS[key][0]]["lonlat"]
+            line.append((lat, lon))
+        parts = []
+        for prefix in prefixes:
+            matches = [r for r in src["routes"] if r["name"].startswith(prefix)]
+            if len(matches) != 1:
+                raise ValueError(f"{len(matches)} routes in routes.json start with {prefix!r}")
+            parts += matches[0]["lines"]
+        for part in parts:
             g = [(b, a) for a, b in part]
             # orient each piece to carry on from the line so far (the first
             # from its end farther from the summit); a gap becomes a straight
@@ -450,7 +464,11 @@ def fetch_routes():
             if km_between(kept[-1], p) * 1000 >= MPP / 2:
                 kept.append(p)
         lines[key] = kept + [line[-1]]
-    return top, {k: [[round(a, 5), round(b, 5)] for a, b in v] for k, v in lines.items()}
+    heads = {}
+    for name, side in TRAILHEADS.values():
+        lon, lat = src["points"][name]["lonlat"]
+        heads[name] = dict(lat=lat, lon=lon, ft=src["points"][name]["ft"], side=side)
+    return top, {k: [[round(a, 5), round(b, 5)] for a, b in v] for k, v in lines.items()}, heads
 
 
 def relief_path(mode):
@@ -481,7 +499,7 @@ def on_screen(line, top, elev, depth, base, g0, g1):
 
 
 def fetch():
-    top, lines = fetch_routes()
+    top, lines, heads = fetch_routes()
     print(f"  summit {top}, routes: " + ", ".join(f"{k} {len(v)} pts" for k, v in lines.items()))
     base = SUMMIT["ele_ft"] / 3.28084
     g0, g1 = ground_rows(base)
@@ -491,6 +509,10 @@ def fetch():
     # the route points first, so a failure can't leave new pictures beside old routes
     view = {k: on_screen(v, top, elev, depth, base, g0, g1) for k, v in lines.items()}
     print("  hidden behind ridges: " + ", ".join(f"{k} {sum(1 for p in v if not p[2])}" for k, v in view.items()))
+    trailheads = {}
+    for name, h in heads.items():
+        gx, gy = to_px(h["lat"], h["lon"], top)
+        trailheads[name] = {"x": round(gx, 1), "y": round(view_y(gy, elev(gx, gy), base), 1), "ft": h["ft"], "side": h["side"]}
     for mode, rows in pics.items():
         path = relief_path(mode)
         with open(path + ".tmp", "wb") as f:
@@ -507,6 +529,7 @@ def fetch():
         },
         "layout": layout(),
         "summit": {"name": SUMMIT["name"], "lat": top[0], "lon": top[1], "ele_m": round(base, 2)},
+        "trailheads": trailheads,
     }
     with open(DATA + ".tmp", "w", encoding="utf-8", newline="\n") as f:
         # one route per line keeps the file diffable; each is [x, y, seen] in the view
@@ -757,6 +780,24 @@ def summit_chip(P, mtn, data):
             f'{data["projects"]} projects · ★{data["stars"]}</text>')
 
 
+def trailheads(P, mtn):
+    """A mark where a route starts on the map, so its end reads as a
+    trailhead rather than a line cut short, named on its side. Returns the
+    marks and their boxes, which the labels must stay clear of."""
+    svg, boxes = [], []
+    for name, h in mtn["trailheads"].items():
+        x, y = h["x"], h["y"]
+        text = f"{name.upper()} · {h['ft']:,} FT"
+        width = len(text) * 5.4
+        left = x + 9 if h["side"] > 0 else x - 9 - width
+        right = left + width
+        svg.append(f'<rect x="{x - 4.5}" y="{y - 4.5}" width="9" height="9" fill="{P["chip"]}" stroke="{P["ink"]}" stroke-width="1.6"/>'
+                   f'<text x="{left:.1f}" y="{y + 3:.1f}" font-family="{MONO}" font-size="9" letter-spacing=".4" '
+                   f'fill="{P["ink"]}" stroke="{P["chip"]}" stroke-width="2.5" stroke-opacity=".85" paint-order="stroke">{esc(text)}</text>')
+        boxes.append((f"the {name} trailhead", min(left, x - 5) - 2, y - 6, max(right, x + 5) + 2, y + 6))
+    return "\n".join(svg), boxes
+
+
 def frame(P, mtn):
     """The neatline, with real longitude ticks every 2′. The view only tilts
     north-south, so meridians stay straight up the sheet; parallels bend
@@ -809,23 +850,24 @@ def sheet(mode, mtn, data, surveyed):
     P = PALETTES[mode]
     title, type_css = title_block(P)
     paths, route_css, boxes = routes(P, mtn, data["labels"])
-    no_overlaps(boxes)
+    heads, head_boxes = trailheads(P, mtn)
+    no_overlaps(boxes, head_boxes)
     picture = (f'<clipPath id="neat"><rect x="12" y="12" width="{W - 24}" height="{MAP[3] - 12}"/></clipPath>'
                f'<image x="0" y="0" width="{W}" height="{MAP[3] + 2}" preserveAspectRatio="none" clip-path="url(#neat)" '
                f'href="data:image/png;base64,{mtn["relief"][mode]}"/>')
     body = "\n".join([f'<rect width="{W}" height="{H}" fill="{P["bg"]}"/>', picture, frame(P, mtn), title,
-                      paths, summit_chip(P, mtn, data), band(P, data, surveyed)])
+                      paths, heads, summit_chip(P, mtn, data), band(P, data, surveyed)])
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" '
             f'aria-label="Londopy: Mt. Baldy (Mount San Antonio) in shaded relief, seen from the south, with five real routes by domain up to the summit">\n'
             f'{style(route_css, type_css)}\n{body}\n</svg>\n')
 
 
-def no_overlaps(labels):
-    """Fails if a waypoint label would cover another label, the summit chip
-    or the title block, or leave the map. A longer number can push labels
-    together, and a failed check keeps the last good header."""
+def no_overlaps(labels, marks):
+    """Fails if a waypoint label would cover another label, the summit chip,
+    the title block or a trailhead mark, or leave the map. A longer number
+    can push labels together, and a failed check keeps the last good header."""
     sx, sy, sw, sh = SUMMIT_CHIP
-    fixed = [("the summit chip", sx, sy, sx + sw, sy + sh), ("the title block", *TITLE)]
+    fixed = [("the summit chip", sx, sy, sx + sw, sy + sh), ("the title block", *TITLE)] + marks
     boxes = [b[:5] for b in labels] + fixed
     for i, (name, x0, y0, x1, y1, leader) in enumerate(labels):
         if x0 < MAP[0] + 2 or x1 > MAP[2] - 2 or y0 < MAP[1] + 2 or y1 > MAP[3] - 2:
