@@ -7,7 +7,7 @@
 </picture>
 </a>
 <br>
-<sub>map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL) · terrain: 3DEP data courtesy of the U.S. Geological Survey</sub>
+<sub>trails: USDA Forest Service, via <a href="https://github.com/Londopy/baldy-closure-routes">baldy-closure-routes</a> · terrain: 3DEP data courtesy of the U.S. Geological Survey</sub>
 
 ---
 
