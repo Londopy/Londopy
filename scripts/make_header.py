@@ -66,7 +66,7 @@ MPP = 18.0
 TILT = 35.0
 VE = 1.5
 SUMMIT_PX = (ANCHOR[0], 160)
-MAP = (12, 12, W - 12, H - 70)  # the area the routes draw in, above the band
+MAP = (0, 0, W, H - 70)  # the area the routes draw in, between the title band and the key
 # The routes and the summit come from Londopy/baldy-closure-routes, pinned to
 # a commit so a refetch draws the same lines: official Forest Service trail
 # lines, and San Antonio Ridge traced over 3DEP lidar where there's no trail.
@@ -112,7 +112,7 @@ TILE_ZOOM = 13  # about 16 m a pixel here, finer than the 18 m sheet
 # goes in: a key of COLUMNS).
 ROUTES = [
     dict(id="climbing", route="north-backbone", name="North Backbone", style="solid",
-         wps=[("whumpf", None, 0.35, 1), ("ropesim", "ropesim", 0.75, 1)]),
+         wps=[("whumpf", None, 0.35, 1), ("ropesim", "ropesim", 0.7, 1)]),
     dict(id="medicine", route="bear-canyon", name="Bear Canyon", style="dashed",
          wps=[("DiresQ", None, 0.4, -1), ("drugdose", "drugdose", 0.75, -1)]),
     dict(id="systems", route="devils-backbone", name="Devils Backbone", style="cased",
@@ -523,8 +523,8 @@ def fetch():
     marked = {}
     for name, p in places.items():
         seen = on_screen([(p["lat"], p["lon"])], top, elev, depth, base, g0, g1)
-        if not seen or not seen[0][2]:
-            raise ValueError(f"{name} is off the sheet or behind a ridge; take it out of PLACES")
+        if not seen or not seen[0][2] or not inside(seen[0][:2]):
+            raise ValueError(f"{name} is off the map or behind a ridge; take it out of PLACES")
         marked[name] = {"x": seen[0][0], "y": seen[0][1], "ft": p["ft"]}
     for mode, rows in pics.items():
         path = relief_path(mode)
@@ -556,8 +556,8 @@ def fetch():
 def load():
     with open(DATA, encoding="utf-8") as f:
         data = json.load(f)
-    if data["layout"] != layout():
-        sys.exit("the sheet's layout changed since baldy.json was fetched; run with --fetch")
+    if data["layout"] != layout() or set(data["places"]) != set(PLACES):
+        sys.exit("the sheet's layout or PLACES changed since baldy.json was fetched; run with --fetch")
     data["relief"] = {}
     for mode in PALETTES:
         with open(relief_path(mode), "rb") as f:
@@ -736,7 +736,8 @@ def stack(items, blocked):
             it["ly"] = max(it["y"] - 8, prev + 21)
             for _, x0, y0, x1, y1 in blocked:
                 if x0 < it["lx"] + it["w"] and it["lx"] < x1 and y0 < it["ly"] + 15 and it["ly"] - 6 < y1:
-                    it["ly"] = y1 + 6
+                    # a pixel past what no_overlaps asks for, so rounding can't fail it
+                    it["ly"] = y1 + 7
             prev = it["ly"]
         over = prev - (MAP[3] - 22)
         for it in group:
@@ -822,7 +823,7 @@ def places(P, mtn):
                 svg.append(symbol(kind, x + 6 + i * 19, y + 3, 17, "#FFFFFF"))
             box = [x - 4, y - 4, x + 6 + len(kinds) * 19, y + 21]
         else:
-            svg.append(f'<path d="M{x} {y - 5}L{x + 5} {y + 3}L{x - 5} {y + 3}Z" fill="{P["ink"]}" '
+            svg.append(f'<path d="M{x:.1f} {y - 5:.1f}L{x + 5:.1f} {y + 3:.1f}L{x - 5:.1f} {y + 3:.1f}Z" fill="{P["ink"]}" '
                        f'stroke="{P["halo"]}" stroke-width="1.2"/>')
             box = [x - 6, y - 6, x + 6, y + 4]
         boxes.append((name, *box))
@@ -877,8 +878,15 @@ def sheet(mode, mtn, data, surveyed):
 
 def no_overlaps(labels, marks):
     """Fails if a waypoint label would cover another label, the summit's
-    name or a place's mark, or leave the map. A longer number can push
-    labels together, and a failed check keeps the last good header."""
+    name or a place's mark, or leave the map, or if two places' marks and
+    names overlap each other. A longer number can push labels together, an
+    edit to PLACES can push names together, and a failed check keeps the
+    last good header."""
+    for i, (name, x0, y0, x1, y1) in enumerate(marks):
+        for other, a0, b0, a1, b1 in marks[i + 1:]:
+            # a place's name may touch its own mark
+            if other != f"{name}'s name" and x0 < a1 and a0 < x1 and y0 < b1 and b0 < y1:
+                raise ValueError(f"{name!r} overlaps {other!r}")
     boxes = [b[:5] for b in labels] + marks
     for i, (name, x0, y0, x1, y1, leader) in enumerate(labels):
         if x0 < MAP[0] + 2 or x1 > MAP[2] - 2 or y0 < MAP[1] + 2 or y1 > MAP[3] - 2:
@@ -956,7 +964,7 @@ def main():
             f.write(sheets[mode])
         os.replace(path + ".tmp", path)
         print(f"  {os.path.relpath(path, ROOT)}  {os.path.getsize(path):,} bytes")
-    print(f"  {json.dumps(data)}")  # escapes ★ and ↓, which a Windows console can't print
+    print(f"  {json.dumps(data)}")
 
 
 if __name__ == "__main__":
