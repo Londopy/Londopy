@@ -5,7 +5,9 @@ of the San Gabriels, as a shaded relief seen from the south.
 Real terrain, lit and tinted by height with winter snow on top and tilted
 so the mountain stands up off the sheet, and five real routes to the summit,
 one per domain, each drawn in its own line style with two of that domain's
-projects as waypoints, each with a live number. Writes:
+projects as waypoints, each with a live number. Laid out like a park
+brochure: a black title band, park-map symbols at the trailhead and the
+chairlift, and a black key under the map. Writes:
 
     assets/header-day.svg     for GitHub's light theme
     assets/header-night.svg   for the dark theme (the README picks with <picture>)
@@ -38,17 +40,19 @@ DATA = os.path.join(ROOT, "scripts", "baldy.json")
 W, H = 1000, 460
 UA = "Londopy-profile-header/1.0 (github.com/Londopy/Londopy)"
 
-# the README's badge colours: moss, brown
-MOSS, BROWN = "#4A7B3E", "#7A5C3A"
+# the README's badge green
+MOSS = "#4A7B3E"
 # one colour per route, keyed by domain; the line style tells them apart too
 PALETTES = {
-    "day": dict(bg="#F4EEE2", ink="#3B2A1A", soft=BROWN, route="#C2410C", chip="#F4EEE2",
+    "day": dict(ink="#141414", halo="#FFFFFF", mute="#4A4A4A",
                 climbing="#C2410C", medicine=MOSS, systems="#A8142F", security="#1F6FB2", devtools="#D0306F"),
-    "night": dict(bg="#12100D", ink="#EDE3D2", soft="#B9A88F", route="#F59E0B", chip="#12100D",
+    "night": dict(ink="#F2F2F2", halo="#0B0B0B", mute="#B8B8B8",
                   climbing="#F59E0B", medicine="#7FB06D", systems="#E8475E", security="#6CB4F0", devtools="#F27BA8"),
 }
-SERIF = "Georgia, 'Times New Roman', serif"
-MONO = "Consolas, 'DejaVu Sans Mono', Menlo, monospace"
+# the park-brochure parts, the black bands top and bottom, are the same in both themes
+BAND_INK, BAND_MUTE = "#FFFFFF", "#BDBDBD"
+SANS = "'Helvetica Neue', Helvetica, Arial, sans-serif"
+SC = 6.3  # an average sans character at 12px, for fitting labels
 
 # ---- the mountain and the sheet's layout --------------------------------------------
 # The ground is laid out MPP metres to the pixel with the summit at ANCHOR,
@@ -78,12 +82,25 @@ ROUTE_NAMES = {
     "devils-backbone": ["Falls Rd / Notch service road", "Devils Backbone"],
 }
 # Routes that start on the map rather than off its edge, at a named point in
-# that file, and which side of its mark the name goes. Both start at Manker
-# Flat: the Bowl up the Falls Road's paved first stretch (not in the file, so
-# a straight step) to the Ski Hut Trail, the Backbone up the Notch road to
-# Baldy Notch.
-TRAILHEADS = {"ski-hut": ("Manker Flat", -1), "devils-backbone": ("Manker Flat", -1)}
-# The lidar high point reads 10,068 ft; the chip shows the published height.
+# that file. Both start at Manker Flat: the Bowl up the Falls Road's paved
+# first stretch (not in the file, so a straight step) to the Ski Hut Trail,
+# the Backbone up the Notch road to Baldy Notch.
+TRAILHEADS = {"ski-hut": "Manker Flat", "devils-backbone": "Manker Flat"}
+# Points in that file marked the way a park map marks them: the symbols
+# beside the point, and where its name starts from the point (dx, dy; to
+# the left of a negative dx), or None for no name. A place with no symbols
+# is a peak. Telegraph Pk is left out: it sits under the waypoint labels.
+PLACES = {
+    "Manker Flat": dict(symbols=("trailhead", "parking"), name=(-9, 4)),
+    "Baldy Notch": dict(symbols=("lift",), name=None),
+    "West Baldy": dict(symbols=(), name=(-6, 17)),
+    "Mt. Harwood": dict(symbols=(), name=(8, -5)),
+    "Dawson Pk": dict(symbols=(), name=(9, 4)),
+    "Pine Mtn": dict(symbols=(), name=(-9, 4)),
+    "Iron Mtn": dict(symbols=(), name=(-9, 4)),
+    "Thunder Mtn": dict(symbols=(), name=(9, 4)),
+}
+# The lidar high point reads 10,068 ft; the label shows the published height.
 SUMMIT = dict(name="Mt. Baldy", point="Mt. Baldy", ele_ft=10064)
 TERRAIN_TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 TILE_ZOOM = 13  # about 16 m a pixel here, finer than the 18 m sheet
@@ -107,17 +124,12 @@ ROUTES = [
 ]
 # The label columns, keyed by side: a negative key's x is its labels' right
 # edge, a positive key's their left edge, each clear of every route, with how
-# high it may start: -1 left of the mountain (below the title block), 1 right
-# of it. Labels stack down each column in order, 21 px apart.
-COLUMNS = {-1: dict(x=530, top=178), 1: dict(x=810, top=24)}
-# boxes the labels must stay clear of: the summit chip (x, y, w, h), the title block
-SUMMIT_CHIP = (SUMMIT_PX[0] - 188, SUMMIT_PX[1] - 110, 176, 38)
-TITLE = (34, 34, 406, 166)
-CHAR = 6.6  # a monospace character at 11px; labels are stretched to exactly this
+# high it may start: -1 left of the mountain (below the summit's name), 1
+# right of it, clear of the Baldy Notch symbol. Labels stack down each column
+# in order, 21 px apart.
+COLUMNS = {-1: dict(x=530, top=178), 1: dict(x=824, top=24)}
 CYCLE = 18  # seconds: the routes draw one after another, hold, then fade and redraw
-# the lines the old typing SVG cycled through, typed out in turn
-TAGLINES = ["hey — i'm london", "python + rust / ship a lot",
-            "climber · skier · surfer · wfr · sprat", "build because the problem is interesting"]
+BAND = 64  # the black title band above the map
 
 
 # ---- live numbers -------------------------------------------------------------------
@@ -149,15 +161,14 @@ def numbers():
             if badge:
                 # badges/ is refreshed from pypistats earlier in the same workflow run
                 with open(os.path.join(ROOT, "badges", f"{badge}.json"), encoding="utf-8") as f:
-                    labels[name] = "↓" + json.load(f)["message"].replace("/month", "/mo")
+                    labels[name] = json.load(f)["message"].replace("/month", "/mo")
             else:
                 if type(stars.get(name)) is not int:  # not bool, which is an int too
                     raise ValueError(f"no star count for {name} in projects.json")
-                labels[name] = f"★{stars[name]}"
-    data = {"labels": labels, "projects": stats["projects"], "domains": stats["domains"],
-            "stars": stats["stars"]["total"]}
-    # a changed API shape should keep the old header, not print "★None" on it
-    for key in ("projects", "domains", "stars"):
+                labels[name] = f"{stars[name]} star" + "s" * (stars[name] != 1)
+    data = {"labels": labels, "projects": stats["projects"], "stars": stats["stars"]["total"]}
+    # a changed API shape should keep the old header, not print "None stars" on it
+    for key in ("projects", "stars"):
         if type(data[key]) is not int:
             raise ValueError(f"stats.json {key} is {data[key]!r}, not a number")
     return data
@@ -437,7 +448,7 @@ def fetch_routes():
     for key, prefixes in ROUTE_NAMES.items():
         line = []
         if key in TRAILHEADS:
-            lon, lat = src["points"][TRAILHEADS[key][0]]["lonlat"]
+            lon, lat = src["points"][TRAILHEADS[key]]["lonlat"]
             line.append((lat, lon))
         parts = []
         for prefix in prefixes:
@@ -464,11 +475,11 @@ def fetch_routes():
             if km_between(kept[-1], p) * 1000 >= MPP / 2:
                 kept.append(p)
         lines[key] = kept + [line[-1]]
-    heads = {}
-    for name, side in TRAILHEADS.values():
+    places = {}
+    for name in PLACES:
         lon, lat = src["points"][name]["lonlat"]
-        heads[name] = dict(lat=lat, lon=lon, ft=src["points"][name]["ft"], side=side)
-    return top, {k: [[round(a, 5), round(b, 5)] for a, b in v] for k, v in lines.items()}, heads
+        places[name] = dict(lat=lat, lon=lon, ft=src["points"][name]["ft"])
+    return top, {k: [[round(a, 5), round(b, 5)] for a, b in v] for k, v in lines.items()}, places
 
 
 def relief_path(mode):
@@ -499,7 +510,7 @@ def on_screen(line, top, elev, depth, base, g0, g1):
 
 
 def fetch():
-    top, lines, heads = fetch_routes()
+    top, lines, places = fetch_routes()
     print(f"  summit {top}, routes: " + ", ".join(f"{k} {len(v)} pts" for k, v in lines.items()))
     base = SUMMIT["ele_ft"] / 3.28084
     g0, g1 = ground_rows(base)
@@ -509,10 +520,12 @@ def fetch():
     # the route points first, so a failure can't leave new pictures beside old routes
     view = {k: on_screen(v, top, elev, depth, base, g0, g1) for k, v in lines.items()}
     print("  hidden behind ridges: " + ", ".join(f"{k} {sum(1 for p in v if not p[2])}" for k, v in view.items()))
-    trailheads = {}
-    for name, h in heads.items():
-        gx, gy = to_px(h["lat"], h["lon"], top)
-        trailheads[name] = {"x": round(gx, 1), "y": round(view_y(gy, elev(gx, gy), base), 1), "ft": h["ft"], "side": h["side"]}
+    marked = {}
+    for name, p in places.items():
+        seen = on_screen([(p["lat"], p["lon"])], top, elev, depth, base, g0, g1)
+        if not seen or not seen[0][2]:
+            raise ValueError(f"{name} is off the sheet or behind a ridge; take it out of PLACES")
+        marked[name] = {"x": seen[0][0], "y": seen[0][1], "ft": p["ft"]}
     for mode, rows in pics.items():
         path = relief_path(mode)
         with open(path + ".tmp", "wb") as f:
@@ -529,7 +542,7 @@ def fetch():
         },
         "layout": layout(),
         "summit": {"name": SUMMIT["name"], "lat": top[0], "lon": top[1], "ele_m": round(base, 2)},
-        "trailheads": trailheads,
+        "places": marked,
     }
     with open(DATA + ".tmp", "w", encoding="utf-8", newline="\n") as f:
         # one route per line keeps the file diffable; each is [x, y, seen] in the view
@@ -578,66 +591,84 @@ def simplify(pts, eps=0.6):
 # ---- the sheet ------------------------------------------------------------------------
 
 def esc(s):
-    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
 
 
-def style(route_css, type_css):
-    # Every animation ends where the static picture is: the routes drawn, the
-    # waypoints shown, the first tagline typed. So reduced motion, or a
-    # viewer that doesn't animate, still gets the whole sheet.
+def style(route_css):
+    # Every animation ends where the static picture is: the routes drawn and
+    # the waypoints shown. So reduced motion, or a viewer that doesn't
+    # animate, still gets the whole sheet.
     return f"""<style>
-@keyframes pulse {{ 0% {{ transform: scale(.6); opacity: .9 }} 100% {{ transform: scale(2.4); opacity: 0 }} }}
-.pulse {{ transform-box: fill-box; transform-origin: center; animation: pulse 2.4s ease-out infinite }}
 {route_css}
-{type_css}
 @media (prefers-reduced-motion: reduce) {{ * {{ animation: none !important }} }}
 </style>"""
 
 
-def taglines(P, x, y, size=13):
-    """The old typing SVG's lines, each typed in its quarter of a 16 s cycle."""
-    texts, css = [], []
-    slot = 100 / len(TAGLINES)
-    for n, line in enumerate(TAGLINES):
-        s, e = n * slot, (n + 1) * slot
-        hidden = "" if n == 0 else ' opacity="0"'
-        texts.append(f'<text class="tl{n}" x="{x}" y="{y}" font-family="{MONO}" font-size="{size}" fill="{P["ink"]}"{hidden}>{esc(line)}</text>')
-        # opacity hides a line before its turn too, not just the clip, so a
-        # viewer without clip-path on SVG text still shows one line at a time
-        before = f"0%,{s - 0.1:g}% {{ opacity: 0 }} " if n else ""
-        css.append(f"@keyframes tl{n} {{ {before}{s:g}% {{ opacity: 1; clip-path: inset(0 100% 0 0); animation-timing-function: steps({len(line)}, end) }}"
-                   f" {s + 9:g}%,{e - 1:g}% {{ opacity: 1; clip-path: inset(0 0 0 0) }} {e:g}%,100% {{ opacity: 0; clip-path: inset(0 0 0 0) }} }}"
-                   f" .tl{n} {{ animation: tl{n} 16s infinite }}")
-    return "".join(texts), "\n".join(css)
+def halo(P, x, y, body, size=12, weight=400, anchor="start", fill=None):
+    """Map lettering: set straight on the relief, with a halo in the ground
+    colour so it reads over snow and shadow alike."""
+    return (f'<text x="{x:.1f}" y="{y:.1f}" font-family="{SANS}" font-size="{size}" font-weight="{weight}" '
+            f'text-anchor="{anchor}" fill="{fill or P["ink"]}" stroke="{P["halo"]}" stroke-width="3.2" '
+            f'stroke-linejoin="round" stroke-opacity=".9" paint-order="stroke">{body}</text>')
 
 
-def title_block(P):
-    lines, css = taglines(P, 58, 132)
-    svg = f"""<g>
-<rect x="34" y="34" width="372" height="132" fill="{P['chip']}" fill-opacity=".86" stroke="{P['soft']}" stroke-opacity=".6"/>
-<rect x="39" y="39" width="362" height="122" fill="none" stroke="{P['soft']}" stroke-opacity=".35"/>
-<text x="58" y="62" font-family="{MONO}" font-size="10" letter-spacing="2.5" fill="{P['route']}">MT. SAN ANTONIO QUADRANGLE · CALIFORNIA</text>
-<text x="56" y="108" font-family="{SERIF}" font-weight="bold" font-size="60" textLength="336" lengthAdjust="spacingAndGlyphs" fill="{P['ink']}">LONDOPY</text>
-{lines}
-<text x="58" y="152" font-family="{MONO}" font-size="10" letter-spacing="1" fill="{P['soft']}">→ londo.me</text>
-</g>"""
-    return svg, css
+# Park-map pictographs, each drawn white in a 16-unit box on a black tile
+GLYPHS = {
+    # a hiker with a pack and a stick
+    "trailhead": ('<circle cx="8.6" cy="2.9" r="1.7" fill="#fff"/>'
+                  '<rect x="4.6" y="5.2" width="2.4" height="3.8" rx=".6" fill="#fff"/>'
+                  '<path d="M8.2 5.4L7.3 9.6L5.6 14.2M7.3 9.6L9.6 11.8L9.9 14.4M8 6.6L10.6 8.8M11.4 5.2L12.4 14.6" '
+                  'fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'),
+    "parking": ('<path d="M5.6 14V2.6H9.4A3.3 3.3 0 0 1 9.4 9.2H5.6" fill="none" stroke="#fff" stroke-width="2.3" '
+                'stroke-linejoin="round"/>'),
+    # two chairs hung from the haul rope
+    "lift": ('<path d="M1 6.6L15 2.2M3.4 5.9V9.2M10.2 3.8V7.1" stroke="#fff" stroke-width="1.1"/>'
+             '<path d="M2.6 9.2H4.2V12.8H7.4V14.4H2.6Z" fill="#fff"/>'
+             '<path d="M9.4 7.1H11V10.7H14.2V12.3H9.4Z" fill="#fff"/>'),
+    "peak": '<path d="M8 3L14 13H2Z" fill="#fff"/>',
+}
+SYMBOL_NAMES = [("trailhead", "Trailhead"), ("parking", "Parking"), ("lift", "Chairlift"), ("peak", "Peak")]
+
+
+def symbol(kind, x, y, size=17, edge=None):
+    s = size / 16
+    border = f' stroke="{edge}" stroke-width="{1.2 / s:.2f}"' if edge else ""
+    return (f'<g transform="translate({x:.1f} {y:.1f}) scale({s:.4f})">'
+            f'<rect width="16" height="16" rx="2.4" fill="#000"{border}/>{GLYPHS[kind]}</g>')
+
+
+def title_band():
+    """The black band across the top, the way a park brochure opens: the
+    name, the map's symbols, and where this is."""
+    out = [f'<rect width="{W}" height="{BAND}" fill="#000"/>',
+           f'<text x="24" y="45" font-family="{SANS}" font-size="38" font-weight="700" letter-spacing="-0.5" '
+           f'fill="{BAND_INK}">Londopy</text>',
+           f'<text x="{W - 24}" y="29" text-anchor="end" font-family="{SANS}" font-size="15" font-weight="700" '
+           f'fill="{BAND_INK}">Mt. Baldy</text>',
+           f'<text x="{W - 24}" y="47" text-anchor="end" font-family="{SANS}" font-size="12" '
+           f'fill="{BAND_MUTE}">San Gabriel Mountains, California</text>']
+    x = 330
+    for kind, name in SYMBOL_NAMES:
+        out.append(symbol(kind, x, 23, 18, "#5A5A5A") +
+                   f'<text x="{x + 25}" y="36" font-family="{SANS}" font-size="12" fill="{BAND_MUTE}">{name}</text>')
+        x += 25 + len(name) * SC + 26
+    return "\n".join(out)
 
 
 def stroke(P, route, d):
-    """A route's line in its style. The legend draws its samples with this
+    """A route's line in its style. The key draws its samples with this
     too, so the key always matches the map."""
     c = P[route["id"]]
     base = f'd="{d}" fill="none" stroke-linejoin="round"'
     if route["style"] == "cased":
         # a double line, like a road on a quad sheet
         return (f'<path {base} stroke="{c}" stroke-width="5"/>'
-                f'<path {base} stroke="{P["bg"]}" stroke-width="1.8"/>')
+                f'<path {base} stroke="{P["halo"]}" stroke-width="1.8"/>')
     dash = {"solid": "", "dashed": ' stroke-dasharray="8 5"', "dotted": ' stroke-dasharray="0.1 6"',
             "dashdot": ' stroke-dasharray="10 4 2 4"'}[route["style"]]
     width = 3.6 if route["style"] == "dotted" else 2.8
-    # a pale casing underneath, so the line reads over snow and shadow alike
-    return (f'<path {base} stroke="{P["chip"]}" stroke-width="{width + 2.6}" stroke-opacity=".6" stroke-linecap="round"/>'
+    # a casing underneath, so the line reads over snow and shadow alike
+    return (f'<path {base} stroke="{P["halo"]}" stroke-width="{width + 2.6}" stroke-opacity=".6" stroke-linecap="round"/>'
             f'<path {base} stroke="{c}" stroke-width="{width}" stroke-linecap="round"{dash}/>')
 
 
@@ -692,23 +723,27 @@ def along(pts, frac):
     return pts[0]
 
 
-def stack(items):
+def stack(items, blocked):
     """Places each waypoint's label in its column: in the order of the
     waypoints' heights, 21 px apart, as near level with its waypoint as the
-    labels above allow, and pushed up if the column runs past the band."""
+    labels above allow, stepping down past any place's name in the way,
+    and pushed up if the column runs past the key."""
     for side, col in COLUMNS.items():
         group = sorted((it for it in items if it["side"] == side), key=lambda it: it["y"])
         prev = col["top"] - 21
         for it in group:
+            it["lx"] = col["x"] - it["w"] if side < 0 else col["x"]
             it["ly"] = max(it["y"] - 8, prev + 21)
+            for _, x0, y0, x1, y1 in blocked:
+                if x0 < it["lx"] + it["w"] and it["lx"] < x1 and y0 < it["ly"] + 15 and it["ly"] - 6 < y1:
+                    it["ly"] = y1 + 6
             prev = it["ly"]
         over = prev - (MAP[3] - 22)
         for it in group:
             it["ly"] -= max(over, 0)
-            it["lx"] = col["x"] - it["w"] if side < 0 else col["x"]
 
 
-def routes(P, mtn, labels):
+def routes(P, mtn, labels, blocked):
     """The five routes, each drawn in its window of the cycle, with its
     waypoints appearing as it reaches them."""
     slot = 45 / len(ROUTES)  # all five draw in the first 45% of the cycle
@@ -741,134 +776,110 @@ def routes(P, mtn, labels):
             cls = f"wp{k}{j}"
             css.append(f"@keyframes {cls} {{ 0%,{t:.1f}% {{ opacity: 0 }} {t + 2:.1f}%,92% {{ opacity: 1 }} 100% {{ opacity: 0 }} }}"
                        f" .{cls} {{ animation: {cls} {CYCLE}s infinite }}")
-            label = f"{name} {labels[name]}"
-            # textLength pins the label to the chip whatever monospace font the
-            # viewer has, so the chip never ends short of or long after its text
-            tl = len(label) * CHAR
-            items.append(dict(cls=cls, c=c, x=round(x, 1), y=round(y, 1), side=side, label=label, tl=tl, w=tl + 12))
-    stack(items)
+            w = (len(name) + 1 + len(labels[name])) * SC + 4
+            items.append(dict(cls=cls, c=c, x=round(x, 1), y=round(y, 1), side=side, name=name, num=labels[name], w=w))
+    stack(items, blocked)
     for it in items:
-        # the leader meets whichever end of the label faces its waypoint
-        it["near"] = it["lx"] if it["x"] < it["lx"] else it["lx"] + it["w"]
-        near = it["near"]
+        # the leader stops just short of whichever end of the label faces its waypoint
+        it["near"] = it["lx"] - 3 if it["x"] < it["lx"] else it["lx"] + it["w"] + 3
+        body = f'<tspan font-weight="700">{esc(it["name"])}</tspan> <tspan fill="{P["mute"]}">{esc(it["num"])}</tspan>'
+        right = it["side"] > 0
         marks.append(f'<g class="{it["cls"]}">'
-                     f'<line x1="{it["x"]}" y1="{it["y"]}" x2="{near:.1f}" y2="{it["ly"] + 4.5:.1f}" stroke="{it["c"]}" stroke-width="1" stroke-opacity=".8"/>'
-                     f'<circle cx="{it["x"]}" cy="{it["y"]}" r="5" fill="{P["chip"]}" stroke="{it["c"]}" stroke-width="2"/>'
-                     f'<rect x="{it["lx"]:.1f}" y="{it["ly"] - 4:.1f}" width="{it["w"]:.1f}" height="17" fill="{P["chip"]}" fill-opacity=".9" '
-                     f'stroke="{it["c"]}" stroke-opacity=".8"/>'
-                     f'<text x="{it["lx"] + 6:.1f}" y="{it["ly"] + 8:.1f}" textLength="{it["tl"]:.1f}" lengthAdjust="spacingAndGlyphs" '
-                     f'font-family="{MONO}" font-size="11" fill="{P["ink"]}">{esc(it["label"])}</text></g>')
-    boxes = [(it["label"], it["lx"], it["ly"] - 4, it["lx"] + it["w"], it["ly"] + 13,
+                     f'<line x1="{it["x"]}" y1="{it["y"]}" x2="{it["near"]:.1f}" y2="{it["ly"] + 4.5:.1f}" stroke="{it["c"]}" stroke-width="1.2"/>'
+                     f'<circle cx="{it["x"]}" cy="{it["y"]}" r="4.5" fill="{P["halo"]}" stroke="{it["c"]}" stroke-width="2"/>'
+                     + halo(P, it["lx"] + (2 if right else it["w"] - 2), it["ly"] + 9, body, anchor="start" if right else "end")
+                     + '</g>')
+    boxes = [(it["name"], it["lx"], it["ly"] - 4, it["lx"] + it["w"], it["ly"] + 13,
               (it["x"], it["y"], it["near"], it["ly"] + 4.5)) for it in items]
     return "<defs>" + "".join(defs) + "</defs>\n" + "\n".join(lines) + "\n" + "\n".join(marks), "\n".join(css), boxes
 
 
-def summit_chip(P, mtn, data):
-    """The peak every route ends on, with the whole catalog, set off to the
-    northwest: between the title block, the west ridge and the north route,
-    the one stretch of the mountain no route comes up."""
+def summit(P, mtn):
+    """The peak every route ends on, named to its upper left, in the one
+    stretch of the mountain no route comes up. Returns the mark and the
+    box the labels must stay clear of."""
     x, y = SUMMIT_PX
     feet = round(mtn["summit"]["ele_m"] * 3.28084)
-    cx, cy, w, h = SUMMIT_CHIP
-    return (f'<circle class="pulse" cx="{x}" cy="{y}" r="9" fill="none" stroke="{P["ink"]}" stroke-width="2"/>'
-            f'<path d="M{x} {y - 10}L{x + 9} {y + 6}L{x - 9} {y + 6}Z" fill="{P["ink"]}"/>'
-            f'<line x1="{x - 8}" y1="{y - 2}" x2="{cx + w}" y2="{cy + h}" stroke="{P["ink"]}" stroke-width="1"/>'
-            f'<rect x="{cx}" y="{cy}" width="{w}" height="{h}" fill="{P["chip"]}" fill-opacity=".92" stroke="{P["ink"]}"/>'
-            f'<text x="{cx + 8}" y="{cy + 15}" font-family="{MONO}" font-size="11" font-weight="bold" fill="{P["ink"]}">'
-            f'{esc(mtn["summit"]["name"].upper())} · {feet:,} FT</text>'
-            f'<text x="{cx + 8}" y="{cy + 30}" font-family="{MONO}" font-size="11" fill="{P["ink"]}">'
-            f'{data["projects"]} projects · ★{data["stars"]}</text>')
+    svg = (f'<path d="M{x} {y - 10}L{x + 9} {y + 6}L{x - 9} {y + 6}Z" fill="{P["ink"]}" stroke="{P["halo"]}" stroke-width="1.5"/>'
+           + halo(P, x - 16, y - 20, esc(mtn["summit"]["name"]), 15, 700, "end")
+           + halo(P, x - 16, y - 5, f"{feet:,} ft", 12, 400, "end", P["mute"]))
+    return svg, ("the summit's name", x - 16 - 80, y - 34, x - 10, y - 1)
 
 
-def trailheads(P, mtn):
-    """A mark where a route starts on the map, so its end reads as a
-    trailhead rather than a line cut short, named on its side. Returns the
-    marks and their boxes, which the labels must stay clear of."""
+def places(P, mtn):
+    """The other named places, marked like a park map: a peak gets a small
+    triangle, anything else its symbols beside a dot on the exact spot.
+    Returns the marks and their boxes, which the labels must stay clear of."""
     svg, boxes = [], []
-    for name, h in mtn["trailheads"].items():
-        x, y = h["x"], h["y"]
-        text = f"{name.upper()} · {h['ft']:,} FT"
-        width = len(text) * 5.4
-        left = x + 9 if h["side"] > 0 else x - 9 - width
-        right = left + width
-        svg.append(f'<rect x="{x - 4.5}" y="{y - 4.5}" width="9" height="9" fill="{P["chip"]}" stroke="{P["ink"]}" stroke-width="1.6"/>'
-                   f'<text x="{left:.1f}" y="{y + 3:.1f}" font-family="{MONO}" font-size="9" letter-spacing=".4" '
-                   f'fill="{P["ink"]}" stroke="{P["chip"]}" stroke-width="2.5" stroke-opacity=".85" paint-order="stroke">{esc(text)}</text>')
-        boxes.append((f"the {name} trailhead", min(left, x - 5) - 2, y - 6, max(right, x + 5) + 2, y + 6))
+    for name, p in mtn["places"].items():
+        x, y, at = p["x"], p["y"], PLACES[name]["name"]
+        kinds = PLACES[name]["symbols"]
+        text = f'<tspan font-weight="700">{esc(name)}</tspan> <tspan fill="{P["mute"]}">{p["ft"]:,} ft</tspan>'
+        width = (len(name) + 1 + len(f"{p['ft']:,} ft")) * 5.8
+        if kinds:
+            svg.append(f'<circle cx="{x}" cy="{y}" r="3" fill="{P["halo"]}" stroke="{P["ink"]}" stroke-width="1.4"/>')
+            for i, kind in enumerate(kinds):
+                svg.append(symbol(kind, x + 6 + i * 19, y + 3, 17, "#FFFFFF"))
+            box = [x - 4, y - 4, x + 6 + len(kinds) * 19, y + 21]
+        else:
+            svg.append(f'<path d="M{x} {y - 5}L{x + 5} {y + 3}L{x - 5} {y + 3}Z" fill="{P["ink"]}" '
+                       f'stroke="{P["halo"]}" stroke-width="1.2"/>')
+            box = [x - 6, y - 6, x + 6, y + 4]
+        boxes.append((name, *box))
+        if at:
+            tx, ty = x + at[0], y + at[1]
+            left = at[0] < 0
+            svg.append(halo(P, tx, ty, text, 11, 400, "end" if left else "start"))
+            boxes.append((f"{name}'s name", tx - width - 2 if left else tx - 2, ty - 10, tx + 2 if left else tx + width + 2, ty + 3))
     return "\n".join(svg), boxes
 
 
-def frame(P, mtn):
-    """The neatline, with real longitude ticks every 2′. The view only tilts
-    north-south, so meridians stay straight up the sheet; parallels bend
-    over the terrain, so they get no ticks."""
-    top = (mtn["summit"]["lat"], mtn["summit"]["lon"])
-    out = [f'<rect x="12" y="12" width="{W - 24}" height="{H - 24}" fill="none" stroke="{P["ink"]}" stroke-width="1.4"/>',
-           f'<rect x="7" y="7" width="{W - 14}" height="{H - 14}" fill="none" stroke="{P["ink"]}" stroke-opacity=".4"/>']
-    west, east = to_ll(0, 0, top)[1], to_ll(W, 0, top)[1]
-    m = math.ceil(-east * 30)  # whole 2′ steps, counted west from 0°
-    while m / 30 <= -west:
-        x = to_px(top[0], -m / 30, top)[0]
-        if 30 < x < W - 60:
-            deg, mins = divmod(m * 2, 60)
-            out.append(f'<line x1="{x:.1f}" y1="12" x2="{x:.1f}" y2="20" stroke="{P["ink"]}"/>'
-                       f'<text x="{x + 3:.1f}" y="27" font-family="{MONO}" font-size="8" fill="{P["ink"]}" '
-                       f'stroke="{P["chip"]}" stroke-width="2.5" stroke-opacity=".8" paint-order="stroke">{deg}°{mins:02d}′W</text>')
-        m += 1
-    return "\n".join(out)
-
-
-def band(P, data, surveyed):
-    """The sheet's foot: the legend in a row (domain, then the real route),
-    then the fine print, credits and a true scale bar."""
+def key(P, data, surveyed):
+    """The black strip under the map: the routes (domain, then the real
+    route), then the fine print, credits and a true scale bar."""
     top = MAP[3]
-    # inset by half the neatline's width, so the band doesn't cover its inner half
-    out = [f'<rect x="12.7" y="{top}" width="{W - 25.4}" height="{H - 12.7 - top}" fill="{P["bg"]}" fill-opacity=".92"/>',
-           f'<line x1="12" y1="{top}" x2="{W - 12}" y2="{top}" stroke="{P["soft"]}" stroke-opacity=".6"/>',
-           f'<text x="30" y="{top + 22}" font-family="{MONO}" font-size="9" letter-spacing="2.5" fill="{P["soft"]}">ROUTES</text>']
+    band = dict(P, halo="#000")
+    out = [f'<rect x="0" y="{top}" width="{W}" height="{H - top}" fill="#000"/>']
     for k, route in enumerate(ROUTES):
-        x = 96 + k * 166
-        out.append(stroke(P, route, f"M{x} {top + 18}H{x + 30}") +
-                   f'<text x="{x + 38}" y="{top + 21}" font-family="{MONO}" font-size="11" fill="{P["ink"]}">{route["id"]}</text>'
-                   f'<text x="{x + 38}" y="{top + 33}" font-family="{MONO}" font-size="9" fill="{P["soft"]}">{esc(route["name"])}</text>')
+        x = 24 + k * 168
+        out.append(stroke(band, route, f"M{x} {top + 20}H{x + 30}") +
+                   f'<text x="{x + 38}" y="{top + 24}" font-family="{SANS}" font-size="12" font-weight="700" fill="{BAND_INK}">{route["id"]}</text>'
+                   f'<text x="{x + 38}" y="{top + 38}" font-family="{SANS}" font-size="11" fill="{BAND_MUTE}">{esc(route["name"])}</text>')
     # says plainly what isn't to scale: the heights are stretched (VE)
-    fine = (f"{len(ROUTES)} OF {data['domains']} DOMAINS · SEEN FROM THE SOUTH · HEIGHTS ×{VE:g} · "
-            f"TERRAIN USGS 3DEP · TRAILS USDA FOREST SERVICE · {surveyed}")
-    y = H - 20
-    # a true 2 km scale bar in four 500 m blocks, ends labelled on its own
-    # line; true across the sheet, since the view keeps east-west distances
+    fine = (f"{data['projects']} projects, {data['stars']} stars. Seen from the south, heights stretched {VE:g}x. "
+            f"Terrain USGS 3DEP, trails USDA Forest Service, {surveyed}.")
+    y = top + 59
+    # a true 2 km scale bar in four 500 m blocks; true across the sheet,
+    # since the view keeps east-west distances
     block = 500 / MPP
-    bar = "".join(f'<rect x="{800 + k * block:g}" y="{y - 7}" width="{block:g}" height="5" fill="{P["ink"] if k % 2 == 0 else P["chip"]}" '
-                  f'stroke="{P["ink"]}" stroke-width=".6"/>' for k in range(4))
-    out.append(f'<text x="30" y="{y}" font-family="{MONO}" font-size="9" letter-spacing="1" fill="{P["soft"]}">{esc(fine)}</text>'
-               f'{bar}<text x="794" y="{y}" text-anchor="end" font-family="{MONO}" font-size="8" fill="{P["soft"]}">0</text>'
-               f'<text x="{806 + 4 * block:g}" y="{y}" font-family="{MONO}" font-size="8" fill="{P["soft"]}">2 KM E–W</text>')
+    bar = "".join(f'<rect x="{830 + k * block:g}" y="{y - 5}" width="{block:g}" height="4" fill="{BAND_INK if k % 2 == 0 else "#000"}" '
+                  f'stroke="{BAND_INK}" stroke-width=".6"/>' for k in range(4))
+    out.append(f'<text x="24" y="{y}" font-family="{SANS}" font-size="10.5" fill="{BAND_MUTE}">{esc(fine)}</text>'
+               f'{bar}<text x="{836 + 4 * block:g}" y="{y}" font-family="{SANS}" font-size="10" fill="{BAND_MUTE}">2 km</text>')
     return "\n".join(out)
 
 
 def sheet(mode, mtn, data, surveyed):
     P = PALETTES[mode]
-    title, type_css = title_block(P)
-    paths, route_css, boxes = routes(P, mtn, data["labels"])
-    heads, head_boxes = trailheads(P, mtn)
-    no_overlaps(boxes, head_boxes)
-    picture = (f'<clipPath id="neat"><rect x="12" y="12" width="{W - 24}" height="{MAP[3] - 12}"/></clipPath>'
-               f'<image x="0" y="0" width="{W}" height="{MAP[3] + 2}" preserveAspectRatio="none" clip-path="url(#neat)" '
+    peak, peak_box = summit(P, mtn)
+    marks, place_boxes = places(P, mtn)
+    paths, route_css, boxes = routes(P, mtn, data["labels"], place_boxes)
+    no_overlaps(boxes, [peak_box] + place_boxes)
+    picture = (f'<image x="0" y="0" width="{W}" height="{MAP[3] + 2}" preserveAspectRatio="none" '
                f'href="data:image/png;base64,{mtn["relief"][mode]}"/>')
-    body = "\n".join([f'<rect width="{W}" height="{H}" fill="{P["bg"]}"/>', picture, frame(P, mtn), title,
-                      paths, heads, summit_chip(P, mtn, data), band(P, data, surveyed)])
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" '
-            f'aria-label="Londopy: Mt. Baldy (Mount San Antonio) in shaded relief, seen from the south, with five real routes by domain up to the summit">\n'
-            f'{style(route_css, type_css)}\n{body}\n</svg>\n')
+    body = "\n".join([title_band(), f'<g transform="translate(0 {BAND})">', picture, paths, marks, peak,
+                      key(P, data, surveyed), "</g>"])
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H + BAND}" width="{W}" height="{H + BAND}" role="img" '
+            f'aria-label="Londopy: Mt. Baldy (Mount San Antonio) in shaded relief, seen from the south, with five real routes '
+            f'by domain up to the summit and park-map symbols at the trailhead and the chairlift">\n'
+            f'{style(route_css)}\n{body}\n</svg>\n')
 
 
 def no_overlaps(labels, marks):
-    """Fails if a waypoint label would cover another label, the summit chip,
-    the title block or a trailhead mark, or leave the map. A longer number
-    can push labels together, and a failed check keeps the last good header."""
-    sx, sy, sw, sh = SUMMIT_CHIP
-    fixed = [("the summit chip", sx, sy, sx + sw, sy + sh), ("the title block", *TITLE)] + marks
-    boxes = [b[:5] for b in labels] + fixed
+    """Fails if a waypoint label would cover another label, the summit's
+    name or a place's mark, or leave the map. A longer number can push
+    labels together, and a failed check keeps the last good header."""
+    boxes = [b[:5] for b in labels] + marks
     for i, (name, x0, y0, x1, y1, leader) in enumerate(labels):
         if x0 < MAP[0] + 2 or x1 > MAP[2] - 2 or y0 < MAP[1] + 2 or y1 > MAP[3] - 2:
             raise ValueError(f"the {name!r} label runs off the map")
