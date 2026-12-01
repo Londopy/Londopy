@@ -86,9 +86,7 @@ CARD = {
     "day": dict(paper="#FFFFFF", ink="#141414", mute="#5A5A5A", rule="#DADADA", tile=None),
     "night": dict(paper="#0B0B0B", ink="#F2F2F2", mute="#A8A8A8", rule="#2E2E2E", tile="#5A5A5A"),
 }
-# The register's symbols, drawn like the header's: a stone on the cairn for
-# a commit, a flag on the summit for a release, two trails joining for a
-# pull request merged upstream.
+# the register's symbols: a cairn, a flag on the summit, two trails joining
 MARKS = {
     "commit": ('<rect x="2.4" y="11.5" width="11.2" height="2.7" rx="1.3" fill="#fff"/>'
                '<rect x="3.8" y="8.3" width="8" height="2.6" rx="1.3" fill="#fff"/>'
@@ -207,7 +205,7 @@ def facts(d, now):
 def entries(commits, releases, prs):
     """A few of each kind, so the register never fills with one, newest first."""
     # the same message pushed to several repos is one piece of news
-    unique = {msg: (at, repo, msg) for at, repo, msg in reversed(commits)}
+    unique = {msg: (at, repo, msg) for at, repo, msg in sorted(commits)}
     newest = sorted(unique.values(), reverse=True)[:3]
     rows = [dict(at=at, kind="commit", repo=repo, remark=clean(msg)) for at, repo, msg in newest]
     rows += [dict(at=at, kind="release", repo=repo, remark=f"released {tag}") for at, repo, tag in releases[:2]]
@@ -472,7 +470,6 @@ def register(mode, f):
     rows = f["register"]
     top, line = 82, 34
     h = top + max(len(rows), 1) * line - 4
-    # the band carries the key to the symbols, as the header's does
     key, x = [], W - 40 - sum(23 + len(name) * SC + 22 for _, name in MARK_NAMES) + 22
     for kind, name in MARK_NAMES:
         key.append(symbol(MARKS[kind], x, 14, 16, "#5A5A5A") +
@@ -484,7 +481,6 @@ def register(mode, f):
         y = top + i * line
         if i:
             body.append(f'<line x1="40" y1="{y - 22}" x2="{W - 40}" y2="{y - 22}" stroke="{C["rule"]}"/>')
-        # the date once a day, the way a logbook has it
         if e["at"].date() != day:
             day = e["at"].date()
             body.append(f'<text x="40" y="{y}" font-family="{SANS}" font-size="12" font-weight="700" fill="{C["ink"]}">'
@@ -493,7 +489,7 @@ def register(mode, f):
         number = (f'<tspan dx="7" font-family="{SANS}" font-style="normal" font-size="11.5" fill="{C["mute"]}">'
                   f'#{e["number"]}</tspan>') if "number" in e else ""
         body.append(f'<text x="132" y="{y + 1}" font-family="{SERIF}" font-style="italic" font-size="18" '
-                    f'fill="{C["ink"]}">{esc(clip(e["repo"], 30))}{number}</text>')
+                    f'fill="{C["ink"]}">{esc(clip(e["repo"], 26 if number else 30))}{number}</text>')
         body.append(f'<text x="450" y="{y}" font-family="{SANS}" font-size="13" fill="{C["mute"]}">'
                     f'{esc(clip(e["remark"], 74))}</text>')
     if not rows:
