@@ -4,7 +4,7 @@
   <img src="assets/header-day.svg" width="100%" alt="Londopy: a park-map view of Mt. Baldy (Mount San Antonio) in shaded relief, seen from the south with snow on top, with the surrounding peaks named, the trailhead and chairlift marked, and five real routes to the summit, one per domain (climbing, medicine, systems, security, devtools), two projects on each">
 </picture>
 </a>
-<sub>Trails: USDA Forest Service, via <a href="https://github.com/Londopy/baldy-closure-routes">baldy-closure-routes</a>. Terrain: 3DEP data courtesy of the U.S. Geological Survey.</sub>
+<br>
 
 I'm London, an engineering student. I write software for climbing, emergency medicine, Windows, security and amateur radio, mostly in Rust and Python.
 
