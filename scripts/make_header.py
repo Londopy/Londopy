@@ -38,14 +38,14 @@ DATA = os.path.join(ROOT, "scripts", "baldy.json")
 W, H = 1000, 460
 UA = "Londopy-profile-header/1.0 (github.com/Londopy/Londopy)"
 
-# the README's badge colours: amber, moss, brown
-AMBER, MOSS, BROWN = "#D97706", "#4A7B3E", "#7A5C3A"
+# the README's badge colours: moss, brown
+MOSS, BROWN = "#4A7B3E", "#7A5C3A"
 # one colour per route, keyed by domain; the line style tells them apart too
 PALETTES = {
     "day": dict(bg="#F4EEE2", ink="#3B2A1A", soft=BROWN, route="#C2410C", chip="#F4EEE2",
-                climbing="#C2410C", medicine=MOSS, systems="#3B2A1A", security="#7A5C3A", devtools=AMBER),
+                climbing="#C2410C", medicine=MOSS, systems="#3B2A1A", security="#1F6FB2", devtools="#D0306F"),
     "night": dict(bg="#12100D", ink="#EDE3D2", soft="#B9A88F", route="#F59E0B", chip="#12100D",
-                  climbing="#F59E0B", medicine="#7FB06D", systems="#EDE3D2", security="#C9A27A", devtools="#FB923C"),
+                  climbing="#F59E0B", medicine="#7FB06D", systems="#EDE3D2", security="#6CB4F0", devtools="#F27BA8"),
 }
 SERIF = "Georgia, 'Times New Roman', serif"
 MONO = "Consolas, 'DejaVu Sans Mono', Menlo, monospace"
@@ -75,14 +75,14 @@ ROUTE_NAMES = {
     "san-antonio-ridge": ["San Antonio Ridge:"],
     "bear-canyon": ["Mt. Baldy Trail / Bear Canyon"],
     "ski-hut": ["Baldy Bowl / Ski Hut Trail"],
-    "devils-backbone": ["Devils Backbone"],
+    "devils-backbone": ["Falls Rd / Notch service road", "Devils Backbone"],
 }
 # Routes that start on the map rather than off its edge, at a named point in
-# that file, and which side of its mark the name goes. The Bowl starts at
-# Manker Flat, up the Falls Road's paved first stretch (not in the file, so a
-# straight step) to the Ski Hut Trail; the Backbone at Baldy Notch, the top
-# of the ski lift and the Notch road.
-TRAILHEADS = {"ski-hut": ("Manker Flat", -1), "devils-backbone": ("Baldy Notch", 1)}
+# that file, and which side of its mark the name goes. Both start at Manker
+# Flat: the Bowl up the Falls Road's paved first stretch (not in the file, so
+# a straight step) to the Ski Hut Trail, the Backbone up the Notch road to
+# Baldy Notch.
+TRAILHEADS = {"ski-hut": ("Manker Flat", -1), "devils-backbone": ("Manker Flat", -1)}
 # The lidar high point reads 10,068 ft; the chip shows the published height.
 SUMMIT = dict(name="Mt. Baldy", point="Mt. Baldy", ele_ft=10064)
 TERRAIN_TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
