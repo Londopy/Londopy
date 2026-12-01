@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""Draws the README's header: a topographic survey sheet of Mount Shasta.
+"""Draws the README's header: a topographic survey sheet of Mt. Baldy
+(Mount San Antonio), the high point of the San Gabriels.
 
-Real contours from real elevation, and five real climbing routes to the
-summit, one per domain, each drawn in its own line style with two of that
-domain's projects as waypoints, each with a live number. Writes:
+Real contours from real elevation, and five real routes to the summit, one
+per domain, each drawn in its own line style with two of that domain's
+projects as waypoints, each with a live number. Writes:
 
     assets/header-day.svg     for GitHub's light theme
     assets/header-night.svg   for the dark theme (the README picks with <picture>)
 
-    python3 scripts/make_header.py           # draw, from scripts/shasta.json
-    python3 scripts/make_header.py --fetch   # refetch the mountain into scripts/shasta.json
+    python3 scripts/make_header.py           # draw, from scripts/baldy.json
+    python3 scripts/make_header.py --fetch   # refetch the mountain into scripts/baldy.json
 
 Standard library only. The mountain is fetched once and baked into
-scripts/shasta.json, so the nightly run is offline apart from the live
+scripts/baldy.json, so the nightly run is offline apart from the live
 numbers, and draws the same sheet every time unless a number changes.
 GitHub shows README images through <img>, which rules out scripts, web fonts
 and anything fetched from inside the SVG, so the motion is plain CSS
@@ -25,14 +26,13 @@ import os
 import re
 import struct
 import sys
-import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 import zlib
 from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA = os.path.join(ROOT, "scripts", "shasta.json")
+DATA = os.path.join(ROOT, "scripts", "baldy.json")
 W, H = 1000, 460
 UA = "Londopy-profile-header/1.0 (github.com/Londopy/Londopy)"
 
@@ -52,27 +52,29 @@ MONO = "Consolas, 'DejaVu Sans Mono', Menlo, monospace"
 
 # ---- the mountain and the sheet's layout --------------------------------------------
 # The summit sits at ANCHOR on the sheet, MPP metres to the pixel. The
-# elevation grid in shasta.json is sampled for exactly this layout, so a
+# elevation grid in baldy.json is sampled for exactly this layout, so a
 # change here needs a --fetch.
-ANCHOR = (600, 150)
-MPP = 30.0
+ANCHOR = (600, 205)
+MPP = 18.0
 COLS, ROWS = 160, 74
 MAP = (12, 12, W - 12, H - 70)  # the area the routes draw in, above the band
-SUMMIT_QUERY = 'node["natural"="volcano"]["name"="Mount Shasta"](41.3,-122.3,41.5,-122.1);'
-# Each route's OpenStreetMap ways, trailhead first. Where OSM has a gap, the
-# line runs straight across it, as the real route does: Casaval Ridge from
-# Horse Camp to the ridge's foot and from its top to the summit; Green Butte
-# from the top of its trail to Red Banks (about 13,200 ft), where it joins
-# Avalanche Gulch. Joins run after every route is built, so order doesn't matter.
-OSM_ROUTES = {
-    "avalanche-gulch": dict(ways=[1413370501, 129818705, 613529174]),
-    "casaval-ridge": dict(ways=[1413370500, 1242086443, 613539274]),
-    "clear-creek": dict(ways=[613529280, 613529273]),
-    "green-butte": dict(ways=[613529241], join=("avalanche-gulch", 1.2)),
-    "hotlum-bolam": dict(ways=[36870563, 36870564]),
+# The routes and the summit come from Londopy/baldy-closure-routes, pinned to
+# a commit so a refetch draws the same lines: official Forest Service trail
+# lines, and San Antonio Ridge traced over 3DEP lidar where there's no trail.
+ROUTES_URL = ("https://raw.githubusercontent.com/Londopy/baldy-closure-routes/"
+              "31c124e9f143a1a316c2234de247c36af9d6c7c1/maps/routes.json")
+# each route here and the start of its name in that file
+ROUTE_NAMES = {
+    "north-backbone": "North Backbone:",
+    "san-antonio-ridge": "San Antonio Ridge:",
+    "bear-canyon": "Mt. Baldy Trail / Bear Canyon",
+    "ski-hut": "Baldy Bowl / Ski Hut Trail",
+    "devils-backbone": "Devils Backbone",
 }
+# The lidar high point reads 10,068 ft; the chip shows the published height.
+SUMMIT = dict(name="Mt. Baldy", point="Mt. Baldy", ele_ft=10064)
 TERRAIN_TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
-TILE_ZOOM = 13  # about 14 m a pixel here, finer than the 30 m sheet
+TILE_ZOOM = 13  # about 16 m a pixel here, finer than the 18 m sheet
 
 # The routes, in the order they draw: a domain, the real route it climbs, a
 # line style, and two waypoints. A waypoint is (project, its number: a
@@ -80,32 +82,31 @@ TILE_ZOOM = 13  # about 14 m a pixel here, finer than the 30 m sheet
 # route's visible length from the summit, 0 to 1, and which label column it
 # goes in: -1 left of the mountain, 1 right).
 ROUTES = [
-    dict(id="climbing", route="casaval-ridge", name="Casaval Ridge", style="solid",
-         wps=[("whumpf", None, 0.35, -1), ("ropesim", "ropesim", 0.75, -1)]),
-    dict(id="medicine", route="clear-creek", name="Clear Creek", style="dashed",
-         wps=[("DiresQ", None, 0.4, 1), ("drugdose", "drugdose", 0.75, 1)]),
-    dict(id="systems", route="green-butte", name="Green Butte", style="cased",
-         wps=[("HideDesktopApps", "hide-desktop-apps", 0.4, 1), ("capture-bypass", None, 0.8, 1)]),
-    dict(id="security", route="hotlum-bolam", name="Hotlum-Bolam", style="dotted",
-         wps=[("nxtls", None, 0.45, 1), ("deadpoint", "deadpoint", 0.75, 1)]),
-    dict(id="devtools", route="avalanche-gulch", name="Avalanche Gulch", style="dashdot",
-         wps=[("nexium", None, 0.4, -1), ("patchnotes", "patchnotes", 0.8, -1)]),
+    dict(id="climbing", route="north-backbone", name="North Backbone", style="solid",
+         wps=[("whumpf", None, 0.35, 1), ("ropesim", "ropesim", 0.75, 1)]),
+    dict(id="medicine", route="bear-canyon", name="Bear Canyon", style="dashed",
+         wps=[("DiresQ", None, 0.4, -1), ("drugdose", "drugdose", 0.75, -1)]),
+    dict(id="systems", route="devils-backbone", name="Devils Backbone", style="cased",
+         wps=[("HideDesktopApps", "hide-desktop-apps", 0.35, 1), ("capture-bypass", None, 0.75, 1)]),
+    dict(id="security", route="san-antonio-ridge", name="San Antonio Ridge", style="dotted",
+         wps=[("nxtls", None, 0.6, -1), ("deadpoint", "deadpoint", 0.78, -1)]),
+    dict(id="devtools", route="ski-hut", name="Baldy Bowl", style="dashdot",
+         wps=[("nexium", None, 0.85, 1), ("patchnotes", "patchnotes", 0.97, 1)]),
 ]
 # The label columns: the left one's right edge and the right one's left edge,
 # clear of every route, and how high each may start (the left one below the
 # title block). Labels stack down each column in order, 21 px apart.
-COLUMNS = {-1: dict(x=470, top=178), 1: dict(x=810, top=24)}
-# The fan: four of the five routes climb Shasta's south side and would run
-# side by side, so the terrain is turned about the summit to set each route
-# on its own bearing (degrees clockwise from east, as on screen). Only
-# bearings change: every point keeps its distance from the summit, so each
-# contour ring keeps its true elevation and stays round, and every route
-# still runs up its own real gully or ridge. The turn is full inside the
-# first radius and fades out by the second, so the sheet's edges are true.
-FAN = {"clear-creek": 36, "green-butte": 76, "avalanche-gulch": 101, "casaval-ridge": 126, "hotlum-bolam": 272}
+COLUMNS = {-1: dict(x=530, top=178), 1: dict(x=810, top=24)}
+# The fan turns the terrain about the summit to set routes that would run
+# side by side on their own bearings (route: degrees clockwise from east, as
+# on screen). Only bearings change, so contours keep their true elevations.
+# The turn is full inside the first radius and fades out by the second.
+# Baldy's routes come up from five sides already, so it's off: a turn of 30
+# degrees across that fade bends the contours into rings.
+FAN = {}
 FAN_R = (230, 330)
 # boxes the labels must stay clear of: the summit chip (x, y, w, h), the title block
-SUMMIT_CHIP = (ANCHOR[0] + 24, ANCHOR[1] - 50, 176, 38)
+SUMMIT_CHIP = (ANCHOR[0] - 188, ANCHOR[1] - 110, 176, 38)
 TITLE = (34, 34, 406, 166)
 CHAR = 6.6  # a monospace character at 11px; labels are stretched to exactly this
 CYCLE = 18  # seconds: the routes draw one after another, hold, then fade and redraw
@@ -363,66 +364,61 @@ def km_between(a, b):
 
 
 def fetch_routes():
-    """The summit and each route as a lat/lon line from OpenStreetMap."""
-    ids = ",".join(str(w) for r in OSM_ROUTES.values() for w in r["ways"])
-    query = f"[out:json][timeout:120];({SUMMIT_QUERY}way(id:{ids}););out geom;"
-    elements = get_json("https://overpass-api.de/api/interpreter",
-                        urllib.parse.urlencode({"data": query}).encode())["elements"]
-    node = next(e for e in elements if e["type"] == "node")
-    top = (node["lat"], node["lon"])
-    ways = {e["id"]: [(p["lat"], p["lon"]) for p in e["geometry"]] for e in elements if e["type"] == "way"}
+    """The summit and each route as a lat/lon line, from baldy-closure-routes."""
+    src = get_json(ROUTES_URL)
+    lon, lat = src["points"][SUMMIT["point"]]["lonlat"]
+    top = (lat, lon)
     lines = {}
-    for name, spec in OSM_ROUTES.items():
+    for key, prefix in ROUTE_NAMES.items():
+        matches = [r for r in src["routes"] if r["name"].startswith(prefix)]
+        if len(matches) != 1:
+            raise ValueError(f"{len(matches)} routes in routes.json start with {prefix!r}")
         line = []
-        for wid in spec["ways"]:
-            g = list(ways[wid])
-            # orient each way to carry on from the line so far (the first
+        for part in matches[0]["lines"]:
+            g = [(b, a) for a, b in part]
+            # orient each piece to carry on from the line so far (the first
             # from its end farther from the summit); a gap becomes a straight
-            # step from one way's end to the next one's start
+            # step from one piece's end to the next one's start
             if line and km_between(line[-1], g[-1]) < km_between(line[-1], g[0]):
                 g.reverse()
             if not line and km_between(g[0], top) < km_between(g[-1], top):
                 g.reverse()
             line += g
-        lines[name] = line
-    for name, spec in OSM_ROUTES.items():
-        if "join" in spec:
-            # carry on up the other route from where it's `km` from the summit
-            other, km = spec["join"]
-            rest, acc = lines[other], 0.0
-            for i in range(len(rest) - 1, 0, -1):
-                acc += km_between(rest[i], rest[i - 1])
-                if acc >= km:
-                    lines[name] += rest[i:]
-                    break
-        if km_between(lines[name][-1], top) > 0.01:
-            lines[name].append(top)
-    return node, {k: [[round(a, 5), round(b, 5)] for a, b in v] for k, v in lines.items()}
+        if km_between(line[-1], top) > 0.01:
+            line.append(top)
+        # the traced lines have a point every metre or two; half a sheet
+        # pixel apart is as fine as the sheet can show
+        kept = [line[0]]
+        for p in line[1:-1]:
+            if km_between(kept[-1], p) * 1000 >= MPP / 2:
+                kept.append(p)
+        lines[key] = kept + [line[-1]]
+    return top, {k: [[round(a, 5), round(b, 5)] for a, b in v] for k, v in lines.items()}
 
 
 def fetch():
-    node, lines = fetch_routes()
-    top = (node["lat"], node["lon"])
+    top, lines = fetch_routes()
     print(f"  summit {top}, routes: " + ", ".join(f"{k} {len(v)} pts" for k, v in lines.items()))
     grid = fetch_elevation(top)
     data = {
-        "about": "Mount Shasta for scripts/make_header.py; regenerate with --fetch.",
+        "about": "Mt. Baldy (Mount San Antonio) for scripts/make_header.py; regenerate with --fetch.",
         "sources": {
-            "routes": "© OpenStreetMap contributors, available under the Open Database License (ODbL): "
-                      "https://www.openstreetmap.org/copyright",
+            "routes": "Londopy/baldy-closure-routes (maps/routes.json): USDA Forest Service trail lines, "
+                      "public domain, and a ridge line traced over USGS 3DEP lidar",
             "elevation": "Terrarium terrain tiles (AWS Open Data, elevation-tiles-prod); in the US from "
                          "USGS 3DEP, public domain",
         },
         "layout": {"size": [W, H], "anchor": list(ANCHOR), "mpp": MPP, "cols": COLS, "rows": ROWS},
-        "summit": {"name": node["tags"]["name"], "lat": top[0], "lon": top[1], "ele_m": float(node["tags"]["ele"])},
+        "summit": {"name": SUMMIT["name"], "lat": top[0], "lon": top[1], "ele_m": round(SUMMIT["ele_ft"] / 3.28084, 2)},
         "routes": lines,
         "elevation_m": grid,
     }
     with open(DATA + ".tmp", "w", encoding="utf-8", newline="\n") as f:
-        # one grid row per line keeps the file diffable
-        body = json.dumps({k: v for k, v in data.items() if k != "elevation_m"}, ensure_ascii=False, indent=1)
+        # one route and one grid row per line keeps the file diffable
+        body = json.dumps({k: v for k, v in data.items() if k not in ("routes", "elevation_m")}, ensure_ascii=False, indent=1)
+        routes = ",\n".join(f"  {json.dumps(k)}: {json.dumps(v)}" for k, v in lines.items())
         rows = ",\n".join(json.dumps(r) for r in grid)
-        f.write(body[:-2] + ',\n "elevation_m": [\n' + rows + "\n ]\n}\n")
+        f.write(body[:-2] + ',\n "routes": {\n' + routes + '\n },\n "elevation_m": [\n' + rows + "\n ]\n}\n")
     os.replace(DATA + ".tmp", DATA)
     print(f"  {os.path.relpath(DATA, ROOT)}  {os.path.getsize(DATA):,} bytes")
 
@@ -431,7 +427,7 @@ def load():
     with open(DATA, encoding="utf-8") as f:
         data = json.load(f)
     if data["layout"] != {"size": [W, H], "anchor": list(ANCHOR), "mpp": MPP, "cols": COLS, "rows": ROWS}:
-        sys.exit("the sheet's layout changed since shasta.json was fetched; run with --fetch")
+        sys.exit("the sheet's layout changed since baldy.json was fetched; run with --fetch")
     data["turn"] = make_fan(data)
     data["grid_ft"] = fanned_grid(data, data["turn"])
     return data
@@ -579,7 +575,7 @@ def title_block(P):
     svg = f"""<g>
 <rect x="34" y="34" width="372" height="132" fill="{P['chip']}" fill-opacity=".86" stroke="{P['soft']}" stroke-opacity=".6"/>
 <rect x="39" y="39" width="362" height="122" fill="none" stroke="{P['soft']}" stroke-opacity=".35"/>
-<text x="58" y="62" font-family="{MONO}" font-size="10" letter-spacing="2.5" fill="{P['route']}">MOUNT SHASTA QUADRANGLE · CALIFORNIA</text>
+<text x="58" y="62" font-family="{MONO}" font-size="10" letter-spacing="2.5" fill="{P['route']}">MT. SAN ANTONIO QUADRANGLE · CALIFORNIA</text>
 <text x="56" y="108" font-family="{SERIF}" font-weight="bold" font-size="60" textLength="336" lengthAdjust="spacingAndGlyphs" fill="{P['ink']}">LONDOPY</text>
 {lines}
 <text x="58" y="152" font-family="{MONO}" font-size="10" letter-spacing="1" fill="{P['soft']}">→ londo.me</text>
@@ -638,7 +634,7 @@ def along(pts, frac):
 
 def dense(pts, step=3.0):
     """The line with a point at least every `step` px, so a long straight
-    piece (a gap OSM doesn't map) bends with the fan instead of cutting
+    piece (a gap in the trail data) bends with the fan instead of cutting
     across it."""
     out = [pts[0]]
     for a, b in zip(pts, pts[1:]):
@@ -702,7 +698,9 @@ def routes(P, mtn, labels):
             items.append(dict(cls=cls, c=c, x=round(x, 1), y=round(y, 1), side=side, label=label, tl=tl, w=tl + 12))
     stack(items)
     for it in items:
-        near = it["lx"] + it["w"] if it["side"] < 0 else it["lx"]
+        # the leader meets whichever end of the label faces its waypoint
+        it["near"] = it["lx"] if it["x"] < it["lx"] else it["lx"] + it["w"]
+        near = it["near"]
         marks.append(f'<g class="{it["cls"]}">'
                      f'<line x1="{it["x"]}" y1="{it["y"]}" x2="{near:.1f}" y2="{it["ly"] + 4.5:.1f}" stroke="{it["c"]}" stroke-width="1" stroke-opacity=".8"/>'
                      f'<circle cx="{it["x"]}" cy="{it["y"]}" r="5" fill="{P["chip"]}" stroke="{it["c"]}" stroke-width="2"/>'
@@ -711,20 +709,20 @@ def routes(P, mtn, labels):
                      f'<text x="{it["lx"] + 6:.1f}" y="{it["ly"] + 8:.1f}" textLength="{it["tl"]:.1f}" lengthAdjust="spacingAndGlyphs" '
                      f'font-family="{MONO}" font-size="11" fill="{P["ink"]}">{esc(it["label"])}</text></g>')
     boxes = [(it["label"], it["lx"], it["ly"] - 4, it["lx"] + it["w"], it["ly"] + 13,
-              (it["x"], it["y"], it["lx"] + it["w"] if it["side"] < 0 else it["lx"], it["ly"] + 4.5)) for it in items]
+              (it["x"], it["y"], it["near"], it["ly"] + 4.5)) for it in items]
     return "<defs>" + "".join(defs) + "</defs>\n" + "\n".join(lines) + "\n" + "\n".join(marks), "\n".join(css), boxes
 
 
 def summit_chip(P, mtn, data):
     """The peak every route ends on, with the whole catalog, set off to the
-    northeast: between the north route and the right label column, the one
-    stretch of the mountain no route comes up."""
+    northwest: between the title block, the west ridge and the north route,
+    the one stretch of the mountain no route comes up."""
     x, y = ANCHOR
     feet = round(mtn["summit"]["ele_m"] * 3.28084)
     cx, cy, w, h = SUMMIT_CHIP
     return (f'<circle class="pulse" cx="{x}" cy="{y}" r="9" fill="none" stroke="{P["ink"]}" stroke-width="2"/>'
             f'<path d="M{x} {y - 10}L{x + 9} {y + 6}L{x - 9} {y + 6}Z" fill="{P["ink"]}"/>'
-            f'<line x1="{x + 8}" y1="{y - 2}" x2="{cx}" y2="{cy + h}" stroke="{P["ink"]}" stroke-width="1"/>'
+            f'<line x1="{x - 8}" y1="{y - 2}" x2="{cx + w}" y2="{cy + h}" stroke="{P["ink"]}" stroke-width="1"/>'
             f'<rect x="{cx}" y="{cy}" width="{w}" height="{h}" fill="{P["chip"]}" fill-opacity=".92" stroke="{P["ink"]}"/>'
             f'<text x="{cx + 8}" y="{cy + 15}" font-family="{MONO}" font-size="11" font-weight="bold" fill="{P["ink"]}">'
             f'{esc(mtn["summit"]["name"].upper())} · {feet:,} FT</text>'
@@ -774,17 +772,18 @@ def band(P, data, surveyed):
         out.append(stroke(P, route, f"M{x} {top + 18}H{x + 30}") +
                    f'<text x="{x + 38}" y="{top + 21}" font-family="{MONO}" font-size="11" fill="{P["ink"]}">{route["id"]}</text>'
                    f'<text x="{x + 38}" y="{top + 33}" font-family="{MONO}" font-size="9" fill="{P["soft"]}">{esc(route["name"])}</text>')
-    # says plainly what isn't to scale: the bearings are fanned (see FAN)
-    fine = (f"{len(ROUTES)} OF {data['domains']} DOMAINS · {CONTOUR_FT} FT CONTOURS · BEARINGS FANNED · "
-            f"TERRAIN USGS 3DEP · © OPENSTREETMAP CONTRIBUTORS · {surveyed}")
+    # says plainly when something isn't to scale: fanned bearings (see FAN)
+    fanned = "BEARINGS FANNED · " if FAN else ""
+    fine = (f"{len(ROUTES)} OF {data['domains']} DOMAINS · {CONTOUR_FT} FT CONTOURS · {fanned}"
+            f"TERRAIN USGS 3DEP · TRAILS USDA FOREST SERVICE · {surveyed}")
     y = H - 20
-    # a true 4 km scale bar in four 1 km blocks, ends labelled on its own line
-    block = 1000 / MPP
+    # a true 2 km scale bar in four 500 m blocks, ends labelled on its own line
+    block = 500 / MPP
     bar = "".join(f'<rect x="{800 + k * block:g}" y="{y - 7}" width="{block:g}" height="5" fill="{P["ink"] if k % 2 == 0 else P["chip"]}" '
                   f'stroke="{P["ink"]}" stroke-width=".6"/>' for k in range(4))
     out.append(f'<text x="30" y="{y}" font-family="{MONO}" font-size="9" letter-spacing="1" fill="{P["soft"]}">{esc(fine)}</text>'
                f'{bar}<text x="794" y="{y}" text-anchor="end" font-family="{MONO}" font-size="8" fill="{P["soft"]}">0</text>'
-               f'<text x="{806 + 4 * block:g}" y="{y}" font-family="{MONO}" font-size="8" fill="{P["soft"]}">4 KM</text>')
+               f'<text x="{806 + 4 * block:g}" y="{y}" font-family="{MONO}" font-size="8" fill="{P["soft"]}">2 KM</text>')
     return "\n".join(out)
 
 
@@ -796,7 +795,7 @@ def sheet(mode, mtn, data, surveyed):
     body = "\n".join([f'<rect width="{W}" height="{H}" fill="{P["bg"]}"/>', contours(P, mtn), frame(P, mtn), title,
                       paths, summit_chip(P, mtn, data), band(P, data, surveyed)])
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" '
-            f'aria-label="Londopy: a topographic survey sheet of Mount Shasta, five real routes by domain up to the summit">\n'
+            f'aria-label="Londopy: a topographic survey sheet of Mt. Baldy (Mount San Antonio), five real routes by domain up to the summit">\n'
             f'{style(route_css, type_css)}\n{body}\n</svg>\n')
 
 
