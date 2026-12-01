@@ -3,7 +3,7 @@
 <a href="https://londo.me">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/header-night.svg">
-  <img src="assets/header-day.svg" width="100%" alt="Londopy: a topographic survey sheet of Mt. Baldy (Mount San Antonio) with five real routes to the summit, one per domain (climbing, medicine, systems, security, devtools), two projects on each">
+  <img src="assets/header-day.svg" width="100%" alt="Londopy: Mt. Baldy (Mount San Antonio) in shaded relief, seen from the south with snow on top, and five real routes to the summit, one per domain (climbing, medicine, systems, security, devtools), two projects on each">
 </picture>
 </a>
 <br>

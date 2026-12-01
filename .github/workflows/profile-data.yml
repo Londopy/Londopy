@@ -23,10 +23,11 @@
 #       Releases are both richer and better evidence of actually shipping.
 #
 #    3. HEADER — scripts/make_header.py redraws assets/header-{day,night}.svg
-#       (the Mt. Baldy survey sheet at the top of the README) with the
+#       (the Mt. Baldy relief at the top of the README) with the
 #       downloads just fetched, and the stars and project counts from the
 #       site's API, which is as of the site's last nightly build. The
-#       mountain itself is baked into scripts/baldy.json, so nothing else
+#       mountain itself is baked into scripts/baldy.json and the two
+#       scripts/baldy-relief-*.png pictures, so nothing else
 #       is fetched.
 #
 #  Permissions needed: contents: write. No secrets beyond GITHUB_TOKEN.
@@ -181,7 +182,7 @@ jobs:
       # from the badges/ JSON just written. If a source is down it leaves the
       # last good header alone instead of failing the run, and a bug in the
       # script itself mustn't hold back the badge and release commit either.
-      - name: Redraw the survey-sheet header
+      - name: Redraw the relief header
         continue-on-error: true
         run: python3 scripts/make_header.py
 

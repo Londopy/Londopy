@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Draws the README's header: a topographic survey sheet of Mt. Baldy
-(Mount San Antonio), the high point of the San Gabriels.
+"""Draws the README's header: Mt. Baldy (Mount San Antonio), the high point
+of the San Gabriels, as a shaded relief seen from the south.
 
-Real contours from real elevation, and five real routes to the summit, one
-per domain, each drawn in its own line style with two of that domain's
+Real terrain, lit and tinted by height with winter snow on top and tilted
+so the mountain stands up off the sheet, and five real routes to the summit,
+one per domain, each drawn in its own line style with two of that domain's
 projects as waypoints, each with a live number. Writes:
 
     assets/header-day.svg     for GitHub's light theme
@@ -13,13 +14,14 @@ projects as waypoints, each with a live number. Writes:
     python3 scripts/make_header.py --fetch   # refetch the mountain into scripts/baldy.json
 
 Standard library only. The mountain is fetched once and baked into
-scripts/baldy.json, so the nightly run is offline apart from the live
+scripts/baldy.json and the two relief pictures beside it
+(scripts/baldy-relief-{day,night}.png), so the nightly run is offline apart from the live
 numbers, and draws the same sheet every time unless a number changes.
 GitHub shows README images through <img>, which rules out scripts, web fonts
 and anything fetched from inside the SVG, so the motion is plain CSS
 animation and the text uses system fonts.
 """
-import bisect
+import base64
 import json
 import math
 import os
@@ -40,23 +42,26 @@ UA = "Londopy-profile-header/1.0 (github.com/Londopy/Londopy)"
 AMBER, MOSS, BROWN = "#D97706", "#4A7B3E", "#7A5C3A"
 # one colour per route, keyed by domain; the line style tells them apart too
 PALETTES = {
-    "day": dict(bg="#F4EEE2", line="#B08A5E", line_op=0.45, index_op=0.8, ink="#3B2A1A", soft=BROWN,
-                route="#C2410C", chip="#F4EEE2",
+    "day": dict(bg="#F4EEE2", ink="#3B2A1A", soft=BROWN, route="#C2410C", chip="#F4EEE2",
                 climbing="#C2410C", medicine=MOSS, systems="#3B2A1A", security="#7A5C3A", devtools=AMBER),
-    "night": dict(bg="#12100D", line=AMBER, line_op=0.22, index_op=0.5, ink="#EDE3D2", soft="#B9A88F",
-                  route="#F59E0B", chip="#12100D",
+    "night": dict(bg="#12100D", ink="#EDE3D2", soft="#B9A88F", route="#F59E0B", chip="#12100D",
                   climbing="#F59E0B", medicine="#7FB06D", systems="#EDE3D2", security="#C9A27A", devtools="#FB923C"),
 }
 SERIF = "Georgia, 'Times New Roman', serif"
 MONO = "Consolas, 'DejaVu Sans Mono', Menlo, monospace"
 
 # ---- the mountain and the sheet's layout --------------------------------------------
-# The summit sits at ANCHOR on the sheet, MPP metres to the pixel. The
-# elevation grid in baldy.json is sampled for exactly this layout, so a
-# change here needs a --fetch.
+# The ground is laid out MPP metres to the pixel with the summit at ANCHOR,
+# then seen from the south: tilted back TILT degrees from straight down,
+# heights stretched VE times, and moved so the summit lands at SUMMIT_PX.
+# It's a parallel view, so east-west distances stay true and the scale bar
+# holds across the sheet. The relief and the routes' screen lines are baked
+# for exactly this layout, so a change here needs a --fetch.
 ANCHOR = (600, 205)
 MPP = 18.0
-COLS, ROWS = 160, 74
+TILT = 35.0
+VE = 1.5
+SUMMIT_PX = (ANCHOR[0], 160)
 MAP = (12, 12, W - 12, H - 70)  # the area the routes draw in, above the band
 # The routes and the summit come from Londopy/baldy-closure-routes, pinned to
 # a commit so a refetch draws the same lines: official Forest Service trail
@@ -97,20 +102,11 @@ ROUTES = [
 # clear of every route, and how high each may start (the left one below the
 # title block). Labels stack down each column in order, 21 px apart.
 COLUMNS = {-1: dict(x=530, top=178), 1: dict(x=810, top=24)}
-# The fan turns the terrain about the summit to set routes that would run
-# side by side on their own bearings (route: degrees clockwise from east, as
-# on screen). Only bearings change, so contours keep their true elevations.
-# The turn is full inside the first radius and fades out by the second.
-# Baldy's routes come up from five sides already, so it's off: a turn of 30
-# degrees across that fade bends the contours into rings.
-FAN = {}
-FAN_R = (230, 330)
 # boxes the labels must stay clear of: the summit chip (x, y, w, h), the title block
-SUMMIT_CHIP = (ANCHOR[0] - 188, ANCHOR[1] - 110, 176, 38)
+SUMMIT_CHIP = (SUMMIT_PX[0] - 188, SUMMIT_PX[1] - 110, 176, 38)
 TITLE = (34, 34, 406, 166)
 CHAR = 6.6  # a monospace character at 11px; labels are stretched to exactly this
 CYCLE = 18  # seconds: the routes draw one after another, hold, then fade and redraw
-CONTOUR_FT = 500  # the contour interval; every fourth is an index contour
 # the lines the old typing SVG cycled through, typed out in turn
 TAGLINES = ["hey — i'm london", "python + rust / ship a lot",
             "climber · skier · surfer · wfr · sprat", "build because the problem is interesting"]
@@ -180,96 +176,6 @@ def to_ll(x, y, top):
     return (top[0] - (y - ANCHOR[1]) * MPP / my, top[1] + (x - ANCHOR[0]) * MPP / mx)
 
 
-# ---- the fan ----------------------------------------------------------------------------
-
-def pchip(xs, ys):
-    """A smooth curve through rising points that never turns back
-    (Fritsch-Carlson), so the fan never folds the terrain over itself."""
-    n = len(xs)
-    h = [xs[i + 1] - xs[i] for i in range(n - 1)]
-    dl = [(ys[i + 1] - ys[i]) / h[i] for i in range(n - 1)]
-    m = [dl[0]] + [0.0] * (n - 2) + [dl[-1]]
-    for i in range(1, n - 1):
-        w1, w2 = 2 * h[i] + h[i - 1], h[i] + 2 * h[i - 1]
-        m[i] = (w1 + w2) / (w1 / dl[i - 1] + w2 / dl[i])
-
-    def f(x):
-        i = min(max(bisect.bisect_right(xs, x) - 1, 0), n - 2)
-        t = (x - xs[i]) / h[i]
-        return ((2 * t ** 3 - 3 * t ** 2 + 1) * ys[i] + (t ** 3 - 2 * t ** 2 + t) * h[i] * m[i]
-                + (3 * t ** 2 - 2 * t ** 3) * ys[i + 1] + (t ** 3 - t ** 2) * h[i] * m[i + 1])
-    return f
-
-
-def bearing(p):
-    return math.degrees(math.atan2(p[1] - ANCHOR[1], p[0] - ANCHOR[0]))
-
-
-def make_fan(mtn):
-    """The turn as a function of bearing: each route's real bearing from the
-    summit (taken halfway up its visible length) goes to its FAN bearing."""
-    if not FAN:
-        return lambda a: 0.0  # no fan: the true map
-    top = (mtn["summit"]["lat"], mtn["summit"]["lon"])
-    pairs = sorted((bearing(along(visible([to_px(a, b, top) for a, b in mtn["routes"][name]]), 0.5)) % 360, dst % 360)
-                   for name, dst in FAN.items())
-    xs, ys = [a for a, _ in pairs], [d for _, d in pairs]
-    for i in range(1, len(ys)):
-        while ys[i] <= ys[i - 1]:
-            ys[i] += 360
-    if ys[-1] - ys[0] >= 360:
-        raise ValueError("FAN's bearings aren't in the routes' own order around the summit")
-    # repeat a turn either side, so any bearing finds its interval
-    g = pchip([x + o for o in (-360, 0, 360) for x in xs], [y + o for o in (-360, 0, 360) for y in ys])
-    return lambda a: g(a % 360) - a % 360  # how far to turn a point at bearing a
-
-
-def fade(r):
-    """How much of the turn applies at distance r: all of it near the summit,
-    none at the edges."""
-    t = min(max((r - FAN_R[0]) / (FAN_R[1] - FAN_R[0]), 0), 1)
-    return 1 - t * t * (3 - 2 * t)
-
-
-def warp(p, turn):
-    r = math.dist(p, ANCHOR)
-    a = math.radians(bearing(p) + fade(r) * turn(bearing(p)))
-    return (ANCHOR[0] + r * math.cos(a), ANCHOR[1] + r * math.sin(a))
-
-
-def unwarp(p, turn):
-    """The point the fan moves onto p. The turn only ever grows with bearing,
-    so bisection finds it."""
-    r, want = math.dist(p, ANCHOR), bearing(p)
-    k = fade(r)
-    lo, hi = want - 180, want + 180
-    for _ in range(40):
-        mid = (lo + hi) / 2
-        if mid + k * turn(mid) < want:
-            lo = mid
-        else:
-            hi = mid
-    a = math.radians((lo + hi) / 2)
-    return (ANCHOR[0] + r * math.cos(a), ANCHOR[1] + r * math.sin(a))
-
-
-def fanned_grid(mtn, turn):
-    """The elevation grid, in feet, as it lies after the fan: each grid point
-    takes the real elevation of the point the fan moves onto it."""
-    src = mtn["elevation_m"]
-
-    def at(x, y):
-        gx = min(max(x * COLS / W, 0), COLS - 1e-9)
-        gy = min(max(y * ROWS / H, 0), ROWS - 1e-9)
-        i, j = int(gx), int(gy)
-        fx, fy = gx - i, gy - j
-        a = src[j][i] + (src[j][i + 1] - src[j][i]) * fx
-        b = src[j + 1][i] + (src[j + 1][i + 1] - src[j + 1][i]) * fx
-        return (a + (b - a) * fy) * 3.28084
-
-    return [[at(*unwarp((i * W / COLS, j * H / ROWS), turn)) for i in range(COLS + 1)] for j in range(ROWS + 1)]
-
-
 # ---- fetching the mountain (once, with --fetch) ---------------------------------------
 
 def png_pixels(blob):
@@ -326,10 +232,11 @@ def tile_xy(lat, lon, z):
     return (lon + 180) / 360 * n, (1 - math.log(math.tan(r) + 1 / math.cos(r)) / math.pi) / 2 * n
 
 
-def fetch_elevation(top):
-    """The elevation grid under the sheet, in metres, from the Terrarium
-    terrain tiles (USGS 3DEP in the US): elevation = R*256 + G + B/256 - 32768."""
-    corners = [tile_xy(*to_ll(x, y, top), TILE_ZOOM) for x in (0, W) for y in (0, H)]
+def terrain(top, y0, y1):
+    """Elevation in metres at any ground point (x, y) between rows y0 and y1,
+    bilinear between the Terrarium terrain tiles' pixels (USGS 3DEP in the
+    US): elevation = R*256 + G + B/256 - 32768."""
+    corners = [tile_xy(*to_ll(x, y, top), TILE_ZOOM) for x in (-20, W + 20) for y in (y0, y1)]
     tx0, tx1 = int(min(c[0] for c in corners) // 256), int(max(c[0] for c in corners) // 256)
     ty0, ty1 = int(min(c[1] for c in corners) // 256), int(max(c[1] for c in corners) // 256)
     tiles = {}
@@ -343,19 +250,169 @@ def fetch_elevation(top):
         t = tiles[int(gx // 256), int(gy // 256)]
         return t[int(gy % 256) * 256 + int(gx % 256)]
 
-    grid = []
-    for j in range(ROWS + 1):
-        row = []
-        for i in range(COLS + 1):
-            gx, gy = tile_xy(*to_ll(i * W / COLS, j * H / ROWS, top), TILE_ZOOM)
-            gx, gy = gx - 0.5, gy - 0.5  # pixel centres
-            x0, y0 = math.floor(gx), math.floor(gy)
-            fx, fy = gx - x0, gy - y0
-            a = at(x0, y0) + (at(x0 + 1, y0) - at(x0, y0)) * fx
-            b = at(x0, y0 + 1) + (at(x0 + 1, y0 + 1) - at(x0, y0 + 1)) * fx
-            row.append(round(a + (b - a) * fy, 1))
-        grid.append(row)
-    return grid
+    def elev(x, y):
+        gx, gy = tile_xy(*to_ll(x, y, top), TILE_ZOOM)
+        gx, gy = gx - 0.5, gy - 0.5  # pixel centres
+        x0, y0 = math.floor(gx), math.floor(gy)
+        fx, fy = gx - x0, gy - y0
+        a = at(x0, y0) + (at(x0 + 1, y0) - at(x0, y0)) * fx
+        b = at(x0, y0 + 1) + (at(x0 + 1, y0 + 1) - at(x0, y0 + 1)) * fx
+        return a + (b - a) * fy
+
+    return elev
+
+
+# ---- the relief (baked with --fetch) ----------------------------------------------------
+# A shaded relief at the sheet's own pixels: light from several directions
+# over the real slopes, tinted by height, with winter snow on the summit
+# ridges, then tilted into the view with the far slopes fading into haze.
+# Drawn once from the elevation tiles and kept as two PNGs, which the sheet
+# embeds, since GitHub won't let an SVG in <img> load anything.
+
+# height (m) and colour, chaparral at the foot to bare rock on top
+HYPSO = {
+    "day": [(600, (196, 184, 150)), (1000, (170, 162, 124)), (1400, (138, 142, 104)), (1800, (104, 124, 88)),
+            (2200, (96, 114, 88)), (2550, (138, 132, 118)), (3100, (168, 160, 150))],
+    "night": [(600, (58, 52, 42)), (1000, (50, 50, 38)), (1400, (40, 47, 36)), (1900, (32, 41, 34)),
+              (2300, (40, 44, 40)), (2600, (58, 58, 58)), (3100, (72, 72, 74))],
+}
+SNOW = {"day": (232, 236, 242), "night": (138, 148, 166)}
+# snow lies lower on the shaded north side than on the sunny south side
+SNOWLINE_M = {"north": 2450, "south": 2850}
+EXAGGERATION = 1.7
+# (azimuth, altitude, weight): mostly the map maker's northwest light, a little from the sides
+LIGHTS = [(315, 42, 0.6), (270, 50, 0.2), (360, 50, 0.2)]
+HAZE = {"day": (214, 222, 230), "night": (24, 28, 36)}
+LOWEST_M = 550  # below anything on the sheet, to size the ground that can show
+
+
+def view_y(gy, z, base):
+    """The screen y of ground row gy at height z (m); x doesn't change."""
+    t = math.radians(TILT)
+    return SUMMIT_PX[1] + (gy - ANCHOR[1]) * math.cos(t) - (z - base) * math.sin(t) * VE / MPP
+
+
+def ground_rows(base):
+    """The ground rows that can show on the map: the far edge is where low
+    ground would rise to the top, the near edge where it drops off the foot."""
+    t = math.radians(TILT)
+    lift = (base - LOWEST_M) * math.sin(t) * VE / MPP
+    return (math.floor(ANCHOR[1] - (SUMMIT_PX[1] + lift) / math.cos(t)) - 4,
+            math.ceil(ANCHOR[1] + (MAP[3] + 2 - SUMMIT_PX[1]) / math.cos(t)) + 4)
+
+
+def tilt(ground, g0, base, modes):
+    """Paints each mode's relief into the view: every column swept from the
+    front to the back, each ground row filling the pixels it rises above
+    the ones in front. Returns the pictures' rows and, per pixel, which
+    ground row it shows, for working out what the ridges hide."""
+    h = MAP[3] + 2
+    colours = {mode: relief(ground, mode) for mode in modes}
+    pics = {mode: [bytearray(W * 3) for _ in range(h)] for mode in modes}
+    depth = [[None] * W for _ in range(h)]
+    n = len(ground)
+    for x in range(W):
+        top = h
+        for r in range(n - 1, -1, -1):
+            y = max(0, math.ceil(view_y(g0 + r + 0.5, ground[r][x], base)))
+            if y >= top:
+                continue
+            far = (n - 1 - r) / (n - 1)  # 0 at the front, 1 at the back
+            haze = min(0.35, far ** 1.6 * 0.45)
+            for mode in modes:
+                col = bytes(round(a + (b - a) * haze) for a, b in zip(colours[mode][r][x * 3:x * 3 + 3], HAZE[mode]))
+                for yy in range(y, top):
+                    pics[mode][yy][x * 3:x * 3 + 3] = col
+            for yy in range(y, top):
+                depth[yy][x] = g0 + r
+            top = y
+            if top == 0:
+                break
+    return {mode: [bytes(row) for row in rows] for mode, rows in pics.items()}, depth
+
+
+def tint(stops, e):
+    if e <= stops[0][0]:
+        return stops[0][1]
+    for (e0, c0), (e1, c1) in zip(stops, stops[1:]):
+        if e <= e1:
+            t = (e - e0) / (e1 - e0)
+            return tuple(a + (b - a) * t for a, b in zip(c0, c1))
+    return stops[-1][1]
+
+
+def relief(dem, mode):
+    """The relief as rows of RGB bytes, from a grid of elevations at pixel centres."""
+    h, w = len(dem), len(dem[0])
+    lights = []
+    for az, alt, weight in LIGHTS:
+        # light direction on the sheet: azimuth clockwise from north, y down
+        a, b = math.radians(az), math.radians(alt)
+        lights.append((math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b), weight))
+    rows = []
+    for y in range(h):
+        up, mid, down = dem[max(y - 1, 0)], dem[y], dem[min(y + 1, h - 1)]
+        row = bytearray()
+        for x in range(w):
+            l, r = mid[max(x - 1, 0)], mid[min(x + 1, w - 1)]
+            dx = (r - l) / (2 * MPP) * EXAGGERATION
+            dy = (down[x] - up[x]) / (2 * MPP) * EXAGGERATION
+            n = math.sqrt(dx * dx + dy * dy + 1)
+            shade = sum(wt * max(0.0, (-dx * lx - dy * ly + lz) / n) for lx, ly, lz, wt in lights)
+            e = mid[x]
+            c = tint(HYPSO[mode], e)
+            # facing north (rising toward the bottom of the sheet) lowers the snowline
+            north = max(-1.0, min(1.0, dy / (math.hypot(dx, dy) + 1e-9))) if dx or dy else 0.0
+            line = SNOWLINE_M["south"] + (SNOWLINE_M["north"] - SNOWLINE_M["south"]) * (north + 1) / 2
+            # cliffs past 35 degrees shed most of it
+            slope = math.degrees(math.atan(math.hypot(dx, dy) / EXAGGERATION))
+            hold = 1.0 if slope < 35 else max(0.3, 1 - (slope - 35) / 20)
+            s = min(max((e - line) / 150, 0.0), 1.0) * hold
+            c = tuple(a + (b - a) * s for a, b in zip(c, SNOW[mode]))
+            k = 0.5 + 0.62 * shade
+            row += bytes(min(255, max(0, round(v * k))) for v in c)
+        rows.append(bytes(row))
+    return rows
+
+
+def median_cut(pixels, n):
+    """A palette of n colours for the pixels: split the box with the widest
+    channel at its median until there are n, then average each box."""
+    boxes = [pixels]
+    while len(boxes) < n:
+        spans = [(max(p[c] for p in b) - min(p[c] for p in b), i, c) for i, b in enumerate(boxes) if len(b) > 1 for c in range(3)]
+        if not spans:
+            break
+        _, i, c = max(spans)
+        b = sorted(boxes.pop(i), key=lambda p: p[c])
+        boxes += [b[:len(b) // 2], b[len(b) // 2:]]
+    return [tuple(round(sum(p[c] for p in b) / len(b)) for c in range(3)) for b in boxes]
+
+
+def png(rows, w, h):
+    """Encodes RGB rows as a 256-colour PNG: a third the size of full colour,
+    and the relief's texture hides the steps."""
+    pixels = [tuple(r[x:x + 3]) for r in rows for x in range(0, len(r), 3)]
+    palette = median_cut(pixels[::7], 256)
+    nearest = {}
+
+    def index(p):
+        key = (p[0] >> 2, p[1] >> 2, p[2] >> 2)
+        if key not in nearest:
+            nearest[key] = min(range(len(palette)), key=lambda i: sum((a - b) ** 2 for a, b in zip(palette[i], p)))
+        return nearest[key]
+
+    raw = bytearray()
+    for y in range(h):
+        raw.append(0)  # no filter: they don't help a palette image
+        raw += bytes(index(p) for p in pixels[y * w:(y + 1) * w])
+
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 3, 0, 0, 0))
+            + chunk(b"PLTE", bytes(v for c in palette for v in c))
+            + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b""))
 
 
 def km_between(a, b):
@@ -396,10 +453,50 @@ def fetch_routes():
     return top, {k: [[round(a, 5), round(b, 5)] for a, b in v] for k, v in lines.items()}
 
 
+def relief_path(mode):
+    return os.path.join(ROOT, "scripts", f"baldy-relief-{mode}.png")
+
+
+def layout():
+    return {"size": [W, H], "map": list(MAP), "anchor": list(ANCHOR), "mpp": MPP, "tilt": TILT, "ve": VE,
+            "summit_px": list(SUMMIT_PX)}
+
+
+def on_screen(line, top, elev, depth, base, g0, g1):
+    """A route's points in the view as [x, y, seen]: seen is 0 where a ridge
+    in front hides the ground the point is on. Points on ground that can't
+    show are left out; the routes enter the map from its edges anyway."""
+    out = []
+    for lat, lon in line:
+        gx, gy = to_px(lat, lon, top)
+        if not g0 <= gy < g1 - 1 or not 0 <= gx < W - 1:
+            continue
+        x, y = gx, view_y(gy, elev(gx, gy), base)
+        row = depth[int(y)] if 0 <= y < len(depth) else None
+        # the pixel shows this point's own ground, or ground just behind it;
+        # ground more than 2 rows in front means a ridge hides it
+        seen = row is None or row[int(x)] is None or row[int(x)] <= gy + 2
+        out.append([round(x, 1), round(y, 1), int(seen)])
+    return out
+
+
 def fetch():
     top, lines = fetch_routes()
     print(f"  summit {top}, routes: " + ", ".join(f"{k} {len(v)} pts" for k, v in lines.items()))
-    grid = fetch_elevation(top)
+    base = SUMMIT["ele_ft"] / 3.28084
+    g0, g1 = ground_rows(base)
+    elev = terrain(top, g0 - 5, g1 + 5)
+    ground = [[elev(x + 0.5, y + 0.5) for x in range(W)] for y in range(g0, g1)]
+    pics, depth = tilt(ground, g0, base, PALETTES)
+    # the route points first, so a failure can't leave new pictures beside old routes
+    view = {k: on_screen(v, top, elev, depth, base, g0, g1) for k, v in lines.items()}
+    print("  hidden behind ridges: " + ", ".join(f"{k} {sum(1 for p in v if not p[2])}" for k, v in view.items()))
+    for mode, rows in pics.items():
+        path = relief_path(mode)
+        with open(path + ".tmp", "wb") as f:
+            f.write(png(rows, W, len(rows)))
+        os.replace(path + ".tmp", path)
+        print(f"  {os.path.relpath(path, ROOT)}  {os.path.getsize(path):,} bytes")
     data = {
         "about": "Mt. Baldy (Mount San Antonio) for scripts/make_header.py; regenerate with --fetch.",
         "sources": {
@@ -408,17 +505,14 @@ def fetch():
             "elevation": "Terrarium terrain tiles (AWS Open Data, elevation-tiles-prod); in the US from "
                          "USGS 3DEP, public domain",
         },
-        "layout": {"size": [W, H], "anchor": list(ANCHOR), "mpp": MPP, "cols": COLS, "rows": ROWS},
-        "summit": {"name": SUMMIT["name"], "lat": top[0], "lon": top[1], "ele_m": round(SUMMIT["ele_ft"] / 3.28084, 2)},
-        "routes": lines,
-        "elevation_m": grid,
+        "layout": layout(),
+        "summit": {"name": SUMMIT["name"], "lat": top[0], "lon": top[1], "ele_m": round(base, 2)},
     }
     with open(DATA + ".tmp", "w", encoding="utf-8", newline="\n") as f:
-        # one route and one grid row per line keeps the file diffable
-        body = json.dumps({k: v for k, v in data.items() if k not in ("routes", "elevation_m")}, ensure_ascii=False, indent=1)
-        routes = ",\n".join(f"  {json.dumps(k)}: {json.dumps(v)}" for k, v in lines.items())
-        rows = ",\n".join(json.dumps(r) for r in grid)
-        f.write(body[:-2] + ',\n "routes": {\n' + routes + '\n },\n "elevation_m": [\n' + rows + "\n ]\n}\n")
+        # one route per line keeps the file diffable; each is [x, y, seen] in the view
+        body = json.dumps(data, ensure_ascii=False, indent=1)
+        routes = ",\n".join(f"  {json.dumps(k)}: {json.dumps(v, separators=(',', ':'))}" for k, v in view.items())
+        f.write(body[:-2] + ',\n "routes": {\n' + routes + "\n }\n}\n")
     os.replace(DATA + ".tmp", DATA)
     print(f"  {os.path.relpath(DATA, ROOT)}  {os.path.getsize(DATA):,} bytes")
 
@@ -426,74 +520,18 @@ def fetch():
 def load():
     with open(DATA, encoding="utf-8") as f:
         data = json.load(f)
-    if data["layout"] != {"size": [W, H], "anchor": list(ANCHOR), "mpp": MPP, "cols": COLS, "rows": ROWS}:
+    if data["layout"] != layout():
         sys.exit("the sheet's layout changed since baldy.json was fetched; run with --fetch")
-    data["turn"] = make_fan(data)
-    data["grid_ft"] = fanned_grid(data, data["turn"])
+    data["relief"] = {}
+    for mode in PALETTES:
+        with open(relief_path(mode), "rb") as f:
+            data["relief"][mode] = base64.b64encode(f.read()).decode("ascii")
     return data
 
 
-# ---- contours -------------------------------------------------------------------------
-
-def segments(f, cols, rows, level):
-    """Marching squares: where the level crosses each cell, as segments."""
-    cw, ch = W / cols, H / rows
-    segs = []
-    for j in range(rows):
-        for i in range(cols):
-            p = [(i * cw, j * ch), ((i + 1) * cw, j * ch), ((i + 1) * cw, (j + 1) * ch), (i * cw, (j + 1) * ch)]
-            v = [f[j][i], f[j][i + 1], f[j + 1][i + 1], f[j + 1][i]]
-            e = []
-            for k in range(4):
-                a, b = k, (k + 1) % 4
-                if (v[a] >= level) != (v[b] >= level):
-                    t = (level - v[a]) / (v[b] - v[a])
-                    e.append((p[a][0] + (p[b][0] - p[a][0]) * t, p[a][1] + (p[b][1] - p[a][1]) * t))
-                else:
-                    e.append(None)
-            hit = [x for x in e if x]
-            if len(hit) == 2:
-                segs.append((hit[0], hit[1]))
-            elif len(hit) == 4:
-                # a saddle: the cell's mean decides which corners join
-                if (sum(v) / 4 >= level) == (v[0] >= level):
-                    segs += [(e[0], e[1]), (e[2], e[3])]
-                else:
-                    segs += [(e[3], e[0]), (e[1], e[2])]
-    return segs
-
-
-def chain(segs):
-    """Joins segments that share an end into polylines."""
-    key = lambda q: (round(q[0], 1), round(q[1], 1))
-    ends = {}
-    for n, (a, b) in enumerate(segs):
-        ends.setdefault(key(a), []).append(n)
-        ends.setdefault(key(b), []).append(n)
-    used = [False] * len(segs)
-    lines = []
-    for s in range(len(segs)):
-        if used[s]:
-            continue
-        used[s] = True
-        line = list(segs[s])
-        for _ in range(2):
-            while True:
-                end = key(line[-1])
-                nxt = next((n for n in ends.get(end, []) if not used[n]), None)
-                if nxt is None:
-                    break
-                used[nxt] = True
-                a, b = segs[nxt]
-                line.append(b if key(a) == end else a)
-            line.reverse()
-        lines.append(line)
-    return lines
-
-
 def simplify(pts, eps=0.6):
-    """Ramer-Douglas-Peucker: drops points that sit on the line anyway, which
-    cuts the contour data roughly in half without a visible change."""
+    """Ramer-Douglas-Peucker: drops points that sit on the line anyway, with
+    no visible change."""
     if len(pts) < 3:
         return pts
     (ax, ay), (bx, by) = pts[0], pts[-1]
@@ -501,9 +539,8 @@ def simplify(pts, eps=0.6):
     norm = math.hypot(dx, dy)
     far, at = 0.0, 0
     for i in range(1, len(pts) - 1):
-        # a closed ring starts and ends on the same point, so there's no chord
-        # to measure against; use the distance from that point instead, or
-        # every ring collapses to nothing
+        # a line that comes back to where it started has no chord to measure
+        # against; use the distance from that point instead
         if norm < 1e-6:
             d = math.hypot(pts[i][0] - ax, pts[i][1] - ay)
         else:
@@ -513,25 +550,6 @@ def simplify(pts, eps=0.6):
     if far <= eps:
         return [pts[0], pts[-1]]
     return simplify(pts[:at + 1], eps)[:-1] + simplify(pts[at:], eps)
-
-
-def contours(P, mtn):
-    f = mtn["grid_ft"]
-    lo, hi = min(map(min, f)), max(map(max, f))
-    out = []
-    level = math.ceil(lo / CONTOUR_FT) * CONTOUR_FT
-    while level < hi:
-        d = ""
-        for l in chain(segments(f, COLS, ROWS, level)):
-            l = [(round(x, 1), round(y, 1)) for x, y in simplify(l)]
-            # a knoll smaller than a pixel simplifies to one point; skip it
-            if len(set(l)) > 1:
-                d += "M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in l)
-        index = level % (4 * CONTOUR_FT) == 0
-        if d:
-            out.append(f'<path d="{d}" stroke-opacity="{P["index_op"] if index else P["line_op"]}" stroke-width="{1.5 if index else 0.8}"/>')
-        level += CONTOUR_FT
-    return f'<g fill="none" stroke="{P["line"]}" stroke-linejoin="round">{"".join(out)}</g>'
 
 
 # ---- the sheet ------------------------------------------------------------------------
@@ -595,7 +613,9 @@ def stroke(P, route, d):
     dash = {"solid": "", "dashed": ' stroke-dasharray="8 5"', "dotted": ' stroke-dasharray="0.1 6"',
             "dashdot": ' stroke-dasharray="10 4 2 4"'}[route["style"]]
     width = 3.6 if route["style"] == "dotted" else 2.8
-    return f'<path {base} stroke="{c}" stroke-width="{width}" stroke-linecap="round"{dash}/>'
+    # a pale casing underneath, so the line reads over snow and shadow alike
+    return (f'<path {base} stroke="{P["chip"]}" stroke-width="{width + 2.6}" stroke-opacity=".6" stroke-linecap="round"/>'
+            f'<path {base} stroke="{c}" stroke-width="{width}" stroke-linecap="round"{dash}/>')
 
 
 def inside(p):
@@ -603,12 +623,13 @@ def inside(p):
 
 
 def visible(pts):
-    """The part of a route from where it enters the map to the summit. Every
-    route ends inside, so walk back from the summit to the first point
-    outside, and start on the map's edge between the two."""
+    """The part of a route from where it enters the map to the summit, as
+    [x, y, seen] points. Every route ends inside, so walk back from the
+    summit to the first point outside, and start on the map's edge between
+    the two."""
     for i in range(len(pts) - 1, 0, -1):
         if not inside(pts[i - 1]):
-            (ax, ay), (bx, by) = pts[i - 1], pts[i]
+            (ax, ay, _), (bx, by, seen) = pts[i - 1], pts[i]
             lo, hi = 0.0, 1.0  # bisect for the crossing; the segment is short
             for _ in range(30):
                 mid = (lo + hi) / 2
@@ -616,8 +637,24 @@ def visible(pts):
                     hi = mid
                 else:
                     lo = mid
-            return [(ax + (bx - ax) * hi, ay + (by - ay) * hi)] + pts[i:]
+            return [(ax + (bx - ax) * hi, ay + (by - ay) * hi, seen)] + pts[i:]
     return pts
+
+
+def runs(pts):
+    """The stretches of a route that aren't behind a ridge (both ends seen),
+    each simplified."""
+    out, cur = [], []
+    for a, b in zip(pts, pts[1:]):
+        if a[2] and b[2]:
+            cur = cur or [a[:2]]
+            cur.append(b[:2])
+        elif cur:
+            out.append(cur)
+            cur = []
+    if cur:
+        out.append(cur)
+    return [simplify(r, 0.8) for r in out]
 
 
 def along(pts, frac):
@@ -630,17 +667,6 @@ def along(pts, frac):
             return (pts[i][0] + (pts[i - 1][0] - pts[i][0]) * t, pts[i][1] + (pts[i - 1][1] - pts[i][1]) * t)
         left -= step
     return pts[0]
-
-
-def dense(pts, step=3.0):
-    """The line with a point at least every `step` px, so a long straight
-    piece (a gap in the trail data) bends with the fan instead of cutting
-    across it."""
-    out = [pts[0]]
-    for a, b in zip(pts, pts[1:]):
-        n = max(1, math.ceil(math.dist(a, b) / step))
-        out += [(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(1, n + 1)]
-    return out
 
 
 def stack(items):
@@ -662,12 +688,13 @@ def stack(items):
 def routes(P, mtn, labels):
     """The five routes, each drawn in its window of the cycle, with its
     waypoints appearing as it reaches them."""
-    top = (mtn["summit"]["lat"], mtn["summit"]["lon"])
     slot = 45 / len(ROUTES)  # all five draw in the first 45% of the cycle
     defs, lines, marks, css, items = [], [], [], [], []
     for k, route in enumerate(ROUTES):
-        pts = visible([warp(p, mtn["turn"]) for p in dense([to_px(a, b, top) for a, b in mtn["routes"][route["route"]]])])
-        pts = simplify(pts, 0.8)
+        tail = visible([tuple(p) for p in mtn["routes"][route["route"]]])
+        pts = simplify([(x, y) for x, y, _ in tail], 0.8)
+        # behind a ridge, a route shows only as the faint line underneath
+        d_seen = "".join("M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in run) for run in runs(tail))
         c = P[route["id"]]
         d = "M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in pts)
         s, e = k * slot, (k + 1) * slot
@@ -683,7 +710,7 @@ def routes(P, mtn, labels):
                    f" {e:g}%,92% {{ {dash}; stroke-dashoffset: 0; opacity: 1 }} 100% {{ {dash}; stroke-dashoffset: 0; opacity: 0 }} }}"
                    f" .rv{k} {{ animation: rv{k} {CYCLE}s infinite }}")
         # faint underneath, so every route reads before it's drawn
-        lines.append(f'<g opacity=".22">{stroke(P, route, d)}</g><g mask="url(#m-{route["id"]})">{stroke(P, route, d)}</g>')
+        lines.append(f'<g opacity=".3">{stroke(P, route, d)}</g><g mask="url(#m-{route["id"]})">{stroke(P, route, d_seen)}</g>')
         for j, (name, _, frac, side) in enumerate(route["wps"]):
             x, y = along(pts, frac)
             # appear as the line reaches the point, frac of the way back from the top
@@ -717,7 +744,7 @@ def summit_chip(P, mtn, data):
     """The peak every route ends on, with the whole catalog, set off to the
     northwest: between the title block, the west ridge and the north route,
     the one stretch of the mountain no route comes up."""
-    x, y = ANCHOR
+    x, y = SUMMIT_PX
     feet = round(mtn["summit"]["ele_m"] * 3.28084)
     cx, cy, w, h = SUMMIT_CHIP
     return (f'<circle class="pulse" cx="{x}" cy="{y}" r="9" fill="none" stroke="{P["ink"]}" stroke-width="2"/>'
@@ -731,8 +758,9 @@ def summit_chip(P, mtn, data):
 
 
 def frame(P, mtn):
-    """The neatline, with real graticule ticks: every 2′ of longitude, every
-    1′ of latitude, labelled where the title block and band leave room."""
+    """The neatline, with real longitude ticks every 2′. The view only tilts
+    north-south, so meridians stay straight up the sheet; parallels bend
+    over the terrain, so they get no ticks."""
     top = (mtn["summit"]["lat"], mtn["summit"]["lon"])
     out = [f'<rect x="12" y="12" width="{W - 24}" height="{H - 24}" fill="none" stroke="{P["ink"]}" stroke-width="1.4"/>',
            f'<rect x="7" y="7" width="{W - 14}" height="{H - 14}" fill="none" stroke="{P["ink"]}" stroke-opacity=".4"/>']
@@ -740,21 +768,11 @@ def frame(P, mtn):
     m = math.ceil(-east * 30)  # whole 2′ steps, counted west from 0°
     while m / 30 <= -west:
         x = to_px(top[0], -m / 30, top)[0]
-        # only where the fan has faded out, so every tick is true
-        if 30 < x < W - 60 and (not FAN or math.dist((x, 12), ANCHOR) > FAN_R[1]):
+        if 30 < x < W - 60:
             deg, mins = divmod(m * 2, 60)
             out.append(f'<line x1="{x:.1f}" y1="12" x2="{x:.1f}" y2="20" stroke="{P["ink"]}"/>'
-                       f'<text x="{x + 3:.1f}" y="27" font-family="{MONO}" font-size="8" fill="{P["soft"]}">{deg}°{mins:02d}′W</text>')
-        m += 1
-    south, north = to_ll(0, MAP[3], top)[0], to_ll(0, 0, top)[0]
-    m = math.ceil(south * 60)
-    while m / 60 <= north:
-        y = to_px(m / 60, top[1], top)[1]
-        # clear of the title block above and the band below
-        if 176 < y < MAP[3] - 8:
-            deg, mins = divmod(m, 60)
-            out.append(f'<line x1="12" y1="{y:.1f}" x2="20" y2="{y:.1f}" stroke="{P["ink"]}"/>'
-                       f'<text x="22" y="{y + 3:.1f}" font-family="{MONO}" font-size="8" fill="{P["soft"]}">{deg}°{mins:02d}′N</text>')
+                       f'<text x="{x + 3:.1f}" y="27" font-family="{MONO}" font-size="8" fill="{P["ink"]}" '
+                       f'stroke="{P["chip"]}" stroke-width="2.5" stroke-opacity=".8" paint-order="stroke">{deg}°{mins:02d}′W</text>')
         m += 1
     return "\n".join(out)
 
@@ -772,18 +790,18 @@ def band(P, data, surveyed):
         out.append(stroke(P, route, f"M{x} {top + 18}H{x + 30}") +
                    f'<text x="{x + 38}" y="{top + 21}" font-family="{MONO}" font-size="11" fill="{P["ink"]}">{route["id"]}</text>'
                    f'<text x="{x + 38}" y="{top + 33}" font-family="{MONO}" font-size="9" fill="{P["soft"]}">{esc(route["name"])}</text>')
-    # says plainly when something isn't to scale: fanned bearings (see FAN)
-    fanned = "BEARINGS FANNED · " if FAN else ""
-    fine = (f"{len(ROUTES)} OF {data['domains']} DOMAINS · {CONTOUR_FT} FT CONTOURS · {fanned}"
+    # says plainly what isn't to scale: the heights are stretched (VE)
+    fine = (f"{len(ROUTES)} OF {data['domains']} DOMAINS · SEEN FROM THE SOUTH · HEIGHTS ×{VE:g} · "
             f"TERRAIN USGS 3DEP · TRAILS USDA FOREST SERVICE · {surveyed}")
     y = H - 20
-    # a true 2 km scale bar in four 500 m blocks, ends labelled on its own line
+    # a true 2 km scale bar in four 500 m blocks, ends labelled on its own
+    # line; true across the sheet, since the view keeps east-west distances
     block = 500 / MPP
     bar = "".join(f'<rect x="{800 + k * block:g}" y="{y - 7}" width="{block:g}" height="5" fill="{P["ink"] if k % 2 == 0 else P["chip"]}" '
                   f'stroke="{P["ink"]}" stroke-width=".6"/>' for k in range(4))
     out.append(f'<text x="30" y="{y}" font-family="{MONO}" font-size="9" letter-spacing="1" fill="{P["soft"]}">{esc(fine)}</text>'
                f'{bar}<text x="794" y="{y}" text-anchor="end" font-family="{MONO}" font-size="8" fill="{P["soft"]}">0</text>'
-               f'<text x="{806 + 4 * block:g}" y="{y}" font-family="{MONO}" font-size="8" fill="{P["soft"]}">2 KM</text>')
+               f'<text x="{806 + 4 * block:g}" y="{y}" font-family="{MONO}" font-size="8" fill="{P["soft"]}">2 KM E–W</text>')
     return "\n".join(out)
 
 
@@ -792,10 +810,13 @@ def sheet(mode, mtn, data, surveyed):
     title, type_css = title_block(P)
     paths, route_css, boxes = routes(P, mtn, data["labels"])
     no_overlaps(boxes)
-    body = "\n".join([f'<rect width="{W}" height="{H}" fill="{P["bg"]}"/>', contours(P, mtn), frame(P, mtn), title,
+    picture = (f'<clipPath id="neat"><rect x="12" y="12" width="{W - 24}" height="{MAP[3] - 12}"/></clipPath>'
+               f'<image x="0" y="0" width="{W}" height="{MAP[3] + 2}" preserveAspectRatio="none" clip-path="url(#neat)" '
+               f'href="data:image/png;base64,{mtn["relief"][mode]}"/>')
+    body = "\n".join([f'<rect width="{W}" height="{H}" fill="{P["bg"]}"/>', picture, frame(P, mtn), title,
                       paths, summit_chip(P, mtn, data), band(P, data, surveyed)])
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" '
-            f'aria-label="Londopy: a topographic survey sheet of Mt. Baldy (Mount San Antonio), five real routes by domain up to the summit">\n'
+            f'aria-label="Londopy: Mt. Baldy (Mount San Antonio) in shaded relief, seen from the south, with five real routes by domain up to the summit">\n'
             f'{style(route_css, type_css)}\n{body}\n</svg>\n')
 
 
@@ -837,13 +858,12 @@ def crosses(seg, box):
 
 def check(text):
     """Fails on a sheet that parses wrong or has a path that draws nothing (a
-    subpath whose points are all the same, which is how a lost contour ring
-    looked)."""
+    subpath whose points are all the same)."""
     root = ET.fromstring(text)
     for el in root.iter("{http://www.w3.org/2000/svg}path"):
         d = el.get("d")
         if not re.fullmatch(r"[ML0-9. -]+", d):
-            continue  # only plain M/L point lists: the contours and routes
+            continue  # only plain M/L point lists: the routes
         for sub in d.split("M")[1:]:
             nums = re.findall(r"-?\d+(?:\.\d+)?", sub)
             if len(set(zip(nums[::2], nums[1::2]))) < 2:
