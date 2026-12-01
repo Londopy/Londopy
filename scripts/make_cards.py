@@ -2,7 +2,8 @@
 """Draws the README's cards from GitHub's API, each in a day and a night
 version like the header:
 
-    assets/stats-{day,night}.svg     neofetch-style numbers beside Mt. Baldy in ASCII
+    assets/stats.svg                 neofetch-style numbers beside Mt. Baldy in ASCII (a
+                                     terminal, so the same in both themes)
     assets/bighorn-{day,night}.svg   a bighorn grazing across the contribution graph
     assets/register-{day,night}.svg  recent commits, releases and merged PRs, as a summit register
 
@@ -199,8 +200,15 @@ def svg(w, h, label, css, body, bg):
             f'<rect width="{w}" height="{h}" fill="{bg}"/>\n{body}\n</svg>\n')
 
 
-def clip(s, n):
-    return s if len(s) <= n else s[:n - 1].rstrip() + "…"
+def clip(s, room):
+    """Cuts s to about `room` average characters. Capitals count wider and
+    East Asian characters double, so a title in either can't run off the card."""
+    used = 0.0
+    for i, ch in enumerate(s):
+        used += 2.0 if ord(ch) >= 0x2E80 else 1.35 if ch.isupper() else 1.0
+        if used > room:
+            return s[:max(i - 1, 0)].rstrip() + "…"
+    return s
 
 
 def years_months(since, now):
@@ -235,7 +243,7 @@ def ascii_art(x0, y0, line):
     return f'<g font-family="{MONO}" font-size="14">{"".join(out)}</g>', len(art["rows"]) * line
 
 
-def stats(mode, f):
+def stats(f):
     # a terminal is black in either theme, so this card reads the night palette for its colours
     N = PALETTES["night"]
     host = "londopy@baldy"
@@ -285,7 +293,7 @@ def stats(mode, f):
     cy = max(84 + art_h, ty + 60) + 14
     body.append(f'<text x="40" y="{cy}" font-family="{MONO}" font-size="12" fill="{TERM["dim"]}">'
                 f'<tspan fill="{TERM["key"]}">{host}</tspan>:~$</text>'
-                f'<rect class="cur" x="{40 + (len(host) + 4) * 7.2:.1f}" y="{cy - 10}" width="7" height="13" fill="{TERM["ink"]}"/>')
+                f'<rect class="cur" x="{40 + (len(host) + 4) * 6.6 + 2:.1f}" y="{cy - 10}" width="7" height="13" fill="{TERM["ink"]}"/>')
     h = cy + 24
     css = "@keyframes blink { 50% { opacity: 0 } }\n.cur { animation: blink 1.1s steps(1) infinite }"
     label = (f"Neofetch-style card: Mt. Baldy in ASCII beside {f['repos']} public repos, {f['stars']} stars, "
@@ -518,14 +526,16 @@ def main():
     if sys.argv[1:] == ["--fetch"]:
         bake_ascii()
         return
-    outputs = {(kind, mode): os.path.join(ROOT, "assets", f"{kind}-{mode}.svg")
-               for kind in ("stats", "bighorn", "register") for mode in PALETTES}
-    draw = dict(stats=stats, bighorn=bighorn, register=register)
-    # draw and parse all six before touching any, so a bad response or a
+    jobs = {"stats": stats}
+    for mode in PALETTES:
+        jobs[f"bighorn-{mode}"] = lambda f, mode=mode: bighorn(mode, f)
+        jobs[f"register-{mode}"] = lambda f, mode=mode: register(mode, f)
+    outputs = {name: os.path.join(ROOT, "assets", f"{name}.svg") for name in jobs}
+    # draw and parse all five before touching any, so a bad response or a
     # title that breaks the XML keeps the last good set rather than half of one
     try:
         f = facts(github(), datetime.now(timezone.utc))
-        cards = {key: draw[key[0]](key[1], f) for key in outputs}
+        cards = {name: draw(f) for name, draw in jobs.items()}
         for card in cards.values():
             ET.fromstring(card)
     except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, RuntimeError, ET.ParseError) as e:

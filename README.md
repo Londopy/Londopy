@@ -12,10 +12,7 @@ I'm a Wilderness First Responder and SPRAT Level 1 rope access tech, and a lot o
 
 Everything is listed with writeups at [londo.me](https://londo.me). I write about security, systems and radio on [the blog](https://londo.me/blog/).
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/stats-night.svg">
-  <img src="assets/stats-day.svg" width="100%" alt="A neofetch-style card: Mt. Baldy drawn in ASCII from the south, beside my GitHub numbers (public repos, stars, pull requests merged upstream, commits in the last year, latest release) and a language bar">
-</picture>
+<img src="assets/stats.svg" width="100%" alt="A neofetch-style card: Mt. Baldy drawn in ASCII from the south, beside my GitHub numbers (public repos, stars, pull requests merged upstream, commits in the last year, latest release) and a language bar">
 
 ## Projects
 
