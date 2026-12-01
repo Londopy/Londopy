@@ -1,0 +1,41 @@
+{
+ "about": "Mt. Baldy from the south in ASCII, for scripts/make_cards.py; regenerate with --fetch. snow marks each character as rock (r) or snow (s).",
+ "rows": [
+  "                   _   __",
+  "                 /---:---\\",
+  "                ----------:_ ___",
+  "              _-=====-------:----\\",
+  "             /:==++==--=----------\\",
+  "             ====+++=====-----------\\",
+  "            ====+++*+=====------==-----_",
+  "           ====++****+===++----======---==-  _-%",
+  "          /++++++*****++++++================-##%",
+  "         +++++++*#****++++++==============####%%",
+  "   -..--+++++++####****++++++====++=====######%%",
+  " _/...++++++++*###%####*+++++===+++==########%%%",
+  ":.:::++*+++++*###%%%####*++**++++++%%%#####%%%%%",
+  ":::********+####%%%%%#####****++++%%%%%%%#%%%%%%",
+  "::*********##%%#%%%%%%####****+++%%%%%%%%%%%%%%%",
+  ":**##****%%%#%%%%%%%%%%####****+%%%%%%%%%%%%%%%%",
+  "######***%%%%%%%%%%%%%%####****+%%%%%%%%%%%%%%%%"
+ ],
+ "snow": [
+  "                   s   ss",
+  "                 sssssssss",
+  "                ssssssssssss sss",
+  "              ssssssssssssssssssss",
+  "             ssssssssssssssssssssss",
+  "             ssssssssssssssssssssssss",
+  "            rrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  "           rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr  rrr",
+  "          rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  "         rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  "   rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  " rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+  "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+ ]
+}

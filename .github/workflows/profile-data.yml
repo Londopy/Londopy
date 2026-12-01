@@ -1,7 +1,7 @@
 # ============================================================================
 #  profile-data.yml
 #  ----------------------------------------------------------------------------
-#  Three jobs' worth of work in one pass, because all of them write to
+#  Four jobs' worth of work in one pass, because all of them write to
 #  README/badges/assets and there's no reason to make them race:
 #
 #    1. DOWNLOAD BADGES — writes shields.io "endpoint" JSON per PyPI package
@@ -29,6 +29,10 @@
 #       mountain itself is baked into scripts/baldy.json and the two
 #       scripts/baldy-relief-*.png pictures, so nothing else
 #       is fetched.
+#
+#    4. CARDS: scripts/make_cards.py redraws assets/{stats,bighorn,register}-*.svg
+#       (the neofetch card, the bighorn on the contribution graph and the
+#       summit register) from GitHub's GraphQL API with this run's token.
 #
 #  Permissions needed: contents: write. No secrets beyond GITHUB_TOKEN.
 # ============================================================================
@@ -159,7 +163,7 @@ jobs:
               return f"{d // 30} months ago"
 
           lines = [
-              f"- **[{x['repo']}]({x['url']})** [`{x['tag']}`]({x['rel_url']}) — {ago(x['at'])}"
+              f"- [{x['repo']}]({x['url']}) [`{x['tag']}`]({x['rel_url']}), {ago(x['at'])}"
               for x in rels
           ]
           block = "\n".join(lines) if lines else "_no tagged releases yet_"
@@ -186,6 +190,12 @@ jobs:
         continue-on-error: true
         run: python3 scripts/make_header.py
 
+      - name: Draw the cards
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/make_cards.py
+
       - name: Commit & push (rebase-safe)
         run: |
           git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -195,7 +205,7 @@ jobs:
             echo "nothing changed — nothing to do"
             exit 0
           fi
-          git commit -m "chore(profile): refresh download badges, releases and header"
+          git commit -m "chore(profile): refresh download badges, releases, header and cards"
           for i in 1 2 3 4 5; do
             if git pull --rebase --autostash origin main && git push; then
               echo "pushed on attempt $i"
