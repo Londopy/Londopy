@@ -43,9 +43,9 @@ MOSS, BROWN = "#4A7B3E", "#7A5C3A"
 # one colour per route, keyed by domain; the line style tells them apart too
 PALETTES = {
     "day": dict(bg="#F4EEE2", ink="#3B2A1A", soft=BROWN, route="#C2410C", chip="#F4EEE2",
-                climbing="#C2410C", medicine=MOSS, systems="#3B2A1A", security="#1F6FB2", devtools="#D0306F"),
+                climbing="#C2410C", medicine=MOSS, systems="#A8142F", security="#1F6FB2", devtools="#D0306F"),
     "night": dict(bg="#12100D", ink="#EDE3D2", soft="#B9A88F", route="#F59E0B", chip="#12100D",
-                  climbing="#F59E0B", medicine="#7FB06D", systems="#EDE3D2", security="#6CB4F0", devtools="#F27BA8"),
+                  climbing="#F59E0B", medicine="#7FB06D", systems="#E8475E", security="#6CB4F0", devtools="#F27BA8"),
 }
 SERIF = "Georgia, 'Times New Roman', serif"
 MONO = "Consolas, 'DejaVu Sans Mono', Menlo, monospace"
