@@ -5,7 +5,8 @@ version like the header:
     assets/stats.svg                 neofetch-style numbers beside Mt. Baldy in ASCII (a
                                      terminal, so the same in both themes)
     assets/bighorn-{day,night}.svg   a bighorn grazing across the contribution graph
-    assets/register-{day,night}.svg  recent commits, releases and merged PRs, as a summit register
+    assets/register-{day,night}.svg  recent commits, releases and merged PRs, as a summit
+                                     register signed with each one's repo
 
     GITHUB_TOKEN=... python3 scripts/make_cards.py
     python3 scripts/make_cards.py --fetch   # redraw the ASCII mountain into scripts/baldy-ascii.json
@@ -24,7 +25,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
 import make_header as mh
-from make_header import BAND_INK, BAND_MUTE, PALETTES, ROOT, SANS, esc
+from make_header import BAND_INK, BAND_MUTE, PALETTES, ROOT, SANS, SC, esc, symbol
 
 USER = "Londopy"
 SERIF = "Georgia, 'Times New Roman', serif"
@@ -82,9 +83,25 @@ GRASS = {
 }
 # the paper under the black bands, like the header's map under its bands
 CARD = {
-    "day": dict(paper="#FFFFFF", ink="#141414", mute="#5A5A5A", rule="#DADADA"),
-    "night": dict(paper="#0B0B0B", ink="#F2F2F2", mute="#A8A8A8", rule="#2E2E2E"),
+    "day": dict(paper="#FFFFFF", ink="#141414", mute="#5A5A5A", rule="#DADADA", tile=None),
+    "night": dict(paper="#0B0B0B", ink="#F2F2F2", mute="#A8A8A8", rule="#2E2E2E", tile="#5A5A5A"),
 }
+# The register's symbols, drawn like the header's: a stone on the cairn for
+# a commit, a flag on the summit for a release, two trails joining for a
+# pull request merged upstream.
+MARKS = {
+    "commit": ('<rect x="2.4" y="11.5" width="11.2" height="2.7" rx="1.3" fill="#fff"/>'
+               '<rect x="3.8" y="8.3" width="8" height="2.6" rx="1.3" fill="#fff"/>'
+               '<rect x="5.6" y="5.2" width="5.6" height="2.5" rx="1.2" fill="#fff"/>'
+               '<rect x="6.2" y="2.2" width="3.4" height="2.4" rx="1.2" fill="#fff"/>'),
+    "release": ('<path d="M1.8 14L7.2 6.4L12.6 14Z" fill="#fff"/>'
+                '<path d="M7.2 6.4V1.8" stroke="#fff" stroke-width="1.2"/>'
+                '<path d="M7.2 1.8L12.4 3.4L7.2 5Z" fill="#fff"/>'),
+    "merge": ('<path d="M4.2 14.2V11.6C4.2 8.2 8 8.4 8 5V3.4M11.8 14.2V11.6C11.8 8.2 8 8.4 8 5" fill="none" '
+              'stroke="#fff" stroke-width="1.7" stroke-linecap="round"/>'
+              '<path d="M5.4 4.8L8 1.8L10.6 4.8Z" fill="#fff"/>'),
+}
+MARK_NAMES = [("commit", "Commit"), ("release", "Release"), ("merge", "Merged upstream")]
 # the stats card is a terminal, black in either theme; the ASCII mountain's
 # rock is grey and its snow white
 TERM = dict(ink="#E6E6E6", dim="#8C8C8C", key="#6CB4F0", rock="#A39C92", snow="#FFFFFF")
@@ -162,6 +179,9 @@ def facts(d, now):
         target = (r.get("defaultBranchRef") or {}).get("target") or {}
         if r["isPrivate"] or "history" not in target:
             continue
+        # the profile repo's own commits are about this page, not the work
+        if r["name"] == USER:
+            continue
         mine = [c for c in target["history"]["nodes"] if ((c.get("author") or {}).get("user") or {}).get("login") == USER]
         # two a repo at most, so one busy afternoon doesn't fill the register
         commits += [(when(c["committedDate"]), r["name"], c["messageHeadline"]) for c in mine[:2]]
@@ -184,13 +204,17 @@ def facts(d, now):
     }
 
 
-def entries(commits, releases, prs, n=9):
-    rows = [dict(at=at, route=repo, remark=clean(msg)) for at, repo, msg in commits[:4]]
-    rows += [dict(at=at, route=repo, remark=f"released {tag}") for at, repo, tag in releases[:2]]
-    rows += [dict(at=when(p["mergedAt"]), route=f'{p["repository"]["nameWithOwner"]} #{p["number"]}',
-                  remark=clean(p["title"])) for p in prs[:3]]
+def entries(commits, releases, prs):
+    """A few of each kind, so the register never fills with one, newest first."""
+    # the same message pushed to several repos is one piece of news
+    unique = {msg: (at, repo, msg) for at, repo, msg in reversed(commits)}
+    newest = sorted(unique.values(), reverse=True)[:3]
+    rows = [dict(at=at, kind="commit", repo=repo, remark=clean(msg)) for at, repo, msg in newest]
+    rows += [dict(at=at, kind="release", repo=repo, remark=f"released {tag}") for at, repo, tag in releases[:2]]
+    rows += [dict(at=when(p["mergedAt"]), kind="merge", repo=p["repository"]["nameWithOwner"],
+                  number=p["number"], remark=clean(p["title"])) for p in prs[:2]]
     rows.sort(key=lambda e: e["at"], reverse=True)
-    return rows[:n]
+    return rows
 
 
 def svg(w, h, label, css, body, bg):
@@ -301,14 +325,17 @@ def stats(f):
     return svg(W, h, label, css, "\n".join(body), "#000")
 
 
-def band(title, note, height=44):
+def band(title, right, height=44):
     """The black strip a card opens with, like the header's: its name on
-    the left, a note on the right."""
+    the left, and on the right whatever svg the card puts there."""
     return (f'<rect width="{W}" height="{height}" fill="#000"/>'
             f'<text x="40" y="{height / 2 + 7:g}" font-family="{SANS}" font-size="19" font-weight="700" '
-            f'fill="{BAND_INK}">{esc(title)}</text>'
-            f'<text x="{W - 40}" y="{height / 2 + 5:g}" text-anchor="end" font-family="{SANS}" font-size="13" '
-            f'fill="{BAND_MUTE}">{esc(note)}</text>')
+            f'fill="{BAND_INK}">{esc(title)}</text>{right}')
+
+
+def band_note(text, height=44):
+    return (f'<text x="{W - 40}" y="{height / 2 + 5:g}" text-anchor="end" font-family="{SANS}" font-size="13" '
+            f'fill="{BAND_MUTE}">{esc(text)}</text>')
 
 
 # a Nelson's bighorn ram, facing right: H/h horn, b coat, d legs, w rump and
@@ -364,7 +391,7 @@ def bighorn(mode, f):
     pitch, cell, gx, gy = 16, 12, 96, 104
     weeks = f["weeks"]
     h = gy + 7 * pitch + 44
-    body, cells = [band("Contributions", f"{f['contributions']:,} in the last year")], []
+    body, cells = [band("Contributions", band_note(f"{f['contributions']:,} in the last year"))], []
     for c, days in enumerate(weeks):
         for d in days:
             cells.append(dict(c=c, r=d["weekday"], lvl=LEVELS.index(d["contributionLevel"]), date=d["date"]))
@@ -442,32 +469,36 @@ def bighorn(mode, f):
 
 def register(mode, f):
     C = CARD[mode]
-    link = PALETTES[mode]["security"]
     rows = f["register"]
-    top, line = 116, 30
-    h = top + max(len(rows), 1) * line + 22
-    cols = dict(Date=40, Name=118, Route=232, Remarks=520)
-    body = [
-        band("Summit register", "Mt. San Antonio, 10,064 ft"),
-        f'<g font-family="{SANS}" font-size="11" font-weight="700" fill="{C["mute"]}">'
-        + "".join(f'<text x="{x}" y="{top - 30}">{k}</text>' for k, x in cols.items())
-        + "</g>",
-        f'<line x1="40" y1="{top - 21}" x2="{W - 40}" y2="{top - 21}" stroke="{C["ink"]}" stroke-width="1.2"/>',
-    ]
+    top, line = 82, 34
+    h = top + max(len(rows), 1) * line - 4
+    # the band carries the key to the symbols, as the header's does
+    key, x = [], W - 40 - sum(23 + len(name) * SC + 22 for _, name in MARK_NAMES) + 22
+    for kind, name in MARK_NAMES:
+        key.append(symbol(MARKS[kind], x, 14, 16, "#5A5A5A") +
+                   f'<text x="{x + 23}" y="26.5" font-family="{SANS}" font-size="12" fill="{BAND_MUTE}">{name}</text>')
+        x += 23 + len(name) * SC + 22
+    body = [band("Summit register", "".join(key))]
+    day = None
     for i, e in enumerate(rows):
         y = top + i * line
-        body.append(f'<line x1="40" y1="{y + 10}" x2="{W - 40}" y2="{y + 10}" stroke="{C["rule"]}"/>')
-        body.append(f'<text x="{cols["Date"]}" y="{y}" font-family="{SANS}" font-size="12" fill="{C["mute"]}">'
-                    f'{e["at"]:%b} {e["at"].day}</text>')
-        body.append(f'<text x="{cols["Name"]}" y="{y + 1}" font-family="{SERIF}" font-style="italic" font-size="17" '
-                    f'fill="{C["ink"]}">Londopy</text>')
-        body.append(f'<text x="{cols["Route"]}" y="{y}" font-family="{MONO}" font-size="12" fill="{link}">'
-                    f'{esc(clip(e["route"], 36))}</text>')
-        body.append(f'<text x="{cols["Remarks"]}" y="{y}" font-family="{SANS}" font-size="13" fill="{C["ink"]}">'
-                    f'{esc(clip(e["remark"], 64))}</text>')
+        if i:
+            body.append(f'<line x1="40" y1="{y - 22}" x2="{W - 40}" y2="{y - 22}" stroke="{C["rule"]}"/>')
+        # the date once a day, the way a logbook has it
+        if e["at"].date() != day:
+            day = e["at"].date()
+            body.append(f'<text x="40" y="{y}" font-family="{SANS}" font-size="12" font-weight="700" fill="{C["ink"]}">'
+                        f'{e["at"]:%b} {e["at"].day}</text>')
+        body.append(symbol(MARKS[e["kind"]], 100, y - 14, 18, C["tile"]))
+        number = (f'<tspan dx="7" font-family="{SANS}" font-style="normal" font-size="11.5" fill="{C["mute"]}">'
+                  f'#{e["number"]}</tspan>') if "number" in e else ""
+        body.append(f'<text x="132" y="{y + 1}" font-family="{SERIF}" font-style="italic" font-size="18" '
+                    f'fill="{C["ink"]}">{esc(clip(e["repo"], 30))}{number}</text>')
+        body.append(f'<text x="450" y="{y}" font-family="{SANS}" font-size="13" fill="{C["mute"]}">'
+                    f'{esc(clip(e["remark"], 74))}</text>')
     if not rows:
         body.append(f'<text x="40" y="{top}" font-family="{SANS}" font-size="12" fill="{C["mute"]}">no entries yet</text>')
-    label = "Summit register of recent work: " + "; ".join(f'{e["route"]}: {e["remark"]}' for e in rows[:5])
+    label = "Summit register of recent work: " + "; ".join(f'{e["repo"]}: {e["remark"]}' for e in rows[:5])
     return svg(W, h, label, "", "\n".join(body), C["paper"])
 
 

@@ -630,11 +630,11 @@ GLYPHS = {
 SYMBOL_NAMES = [("trailhead", "Trailhead"), ("parking", "Parking"), ("lift", "Chairlift"), ("peak", "Peak")]
 
 
-def symbol(kind, x, y, size=17, edge=None):
+def symbol(glyph, x, y, size=17, edge=None):
     s = size / 16
     border = f' stroke="{edge}" stroke-width="{1.2 / s:.2f}"' if edge else ""
     return (f'<g transform="translate({x:.1f} {y:.1f}) scale({s:.4f})">'
-            f'<rect width="16" height="16" rx="2.4" fill="#000"{border}/>{GLYPHS[kind]}</g>')
+            f'<rect width="16" height="16" rx="2.4" fill="#000"{border}/>{glyph}</g>')
 
 
 def title_band():
@@ -649,7 +649,7 @@ def title_band():
            f'fill="{BAND_MUTE}">San Gabriel Mountains, California</text>']
     x = 330
     for kind, name in SYMBOL_NAMES:
-        out.append(symbol(kind, x, 23, 18, "#5A5A5A") +
+        out.append(symbol(GLYPHS[kind], x, 23, 18, "#5A5A5A") +
                    f'<text x="{x + 25}" y="36" font-family="{SANS}" font-size="12" fill="{BAND_MUTE}">{name}</text>')
         x += 25 + len(name) * SC + 26
     return "\n".join(out)
@@ -820,7 +820,7 @@ def places(P, mtn):
         if kinds:
             svg.append(f'<circle cx="{x}" cy="{y}" r="3" fill="{P["halo"]}" stroke="{P["ink"]}" stroke-width="1.4"/>')
             for i, kind in enumerate(kinds):
-                svg.append(symbol(kind, x + 6 + i * 19, y + 3, 17, "#FFFFFF"))
+                svg.append(symbol(GLYPHS[kind], x + 6 + i * 19, y + 3, 17, "#FFFFFF"))
             box = [x - 4, y - 4, x + 6 + len(kinds) * 19, y + 21]
         else:
             svg.append(f'<path d="M{x:.1f} {y - 5:.1f}L{x + 5:.1f} {y + 3:.1f}L{x - 5:.1f} {y + 3:.1f}Z" fill="{P["ink"]}" '

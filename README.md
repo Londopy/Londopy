@@ -42,7 +42,7 @@ Discord `_londo.`, or `/msg Londopy` on [Libera.Chat](https://web.libera.chat) (
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/register-night.svg">
-  <img src="assets/register-day.svg" width="100%" alt="A summit register for Mt. San Antonio, signed Londopy on each line, listing my latest commits, releases and pull requests merged upstream">
+  <img src="assets/register-day.svg" width="100%" alt="A summit register: my latest commits, releases and pull requests merged upstream, each line signed with its repo and marked with a park-map symbol">
 </picture>
 
 <picture>

@@ -1,55 +1,38 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 408" width="1000" height="408" role="img" aria-label="Summit register of recent work: python-libraries: Add project index; Londopy: Draw the stats card once and clip register text by width; Londopy: Check place names against each other on the header; medical-tools: Add project index; mintoolkit/mint #197: Remove dead Code Sage link from README">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 316" width="1000" height="316" role="img" aria-label="Summit register of recent work: python-libraries: Add project index; socal-snowpack-sim: Merge the closure on the map and the trailheads, parking, camps switch; socal-snowpack-sim: Let a link bring the closure back after the notice is dismissed; mintoolkit/mint: Remove dead Code Sage link from README; mintoolkit/mint: Fix Docker Hub link for container-transform.slim">
 <style>
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important } }
 </style>
-<rect width="1000" height="408" fill="#0B0B0B"/>
-<rect width="1000" height="44" fill="#000"/><text x="40" y="29" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#FFFFFF">Summit register</text><text x="960" y="27" text-anchor="end" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#BDBDBD">Mt. San Antonio, 10,064 ft</text>
-<g font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#A8A8A8"><text x="40" y="86">Date</text><text x="118" y="86">Name</text><text x="232" y="86">Route</text><text x="520" y="86">Remarks</text></g>
-<line x1="40" y1="95" x2="960" y2="95" stroke="#F2F2F2" stroke-width="1.2"/>
-<line x1="40" y1="126" x2="960" y2="126" stroke="#2E2E2E"/>
-<text x="40" y="116" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" fill="#A8A8A8">Dec 1</text>
-<text x="118" y="117" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="17" fill="#F2F2F2">Londopy</text>
-<text x="232" y="116" font-family="Consolas, 'DejaVu Sans Mono', Menlo, monospace" font-size="12" fill="#6CB4F0">python-libraries</text>
-<text x="520" y="116" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#F2F2F2">Add project index</text>
-<line x1="40" y1="156" x2="960" y2="156" stroke="#2E2E2E"/>
-<text x="40" y="146" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" fill="#A8A8A8">Dec 1</text>
-<text x="118" y="147" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="17" fill="#F2F2F2">Londopy</text>
-<text x="232" y="146" font-family="Consolas, 'DejaVu Sans Mono', Menlo, monospace" font-size="12" fill="#6CB4F0">Londopy</text>
-<text x="520" y="146" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#F2F2F2">Draw the stats card once and clip register text by width</text>
-<line x1="40" y1="186" x2="960" y2="186" stroke="#2E2E2E"/>
-<text x="40" y="176" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" fill="#A8A8A8">Dec 1</text>
-<text x="118" y="177" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="17" fill="#F2F2F2">Londopy</text>
-<text x="232" y="176" font-family="Consolas, 'DejaVu Sans Mono', Menlo, monospace" font-size="12" fill="#6CB4F0">Londopy</text>
-<text x="520" y="176" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#F2F2F2">Check place names against each other on the header</text>
-<line x1="40" y1="216" x2="960" y2="216" stroke="#2E2E2E"/>
-<text x="40" y="206" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" fill="#A8A8A8">Dec 1</text>
-<text x="118" y="207" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="17" fill="#F2F2F2">Londopy</text>
-<text x="232" y="206" font-family="Consolas, 'DejaVu Sans Mono', Menlo, monospace" font-size="12" fill="#6CB4F0">medical-tools</text>
-<text x="520" y="206" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#F2F2F2">Add project index</text>
-<line x1="40" y1="246" x2="960" y2="246" stroke="#2E2E2E"/>
-<text x="40" y="236" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" fill="#A8A8A8">Nov 26</text>
-<text x="118" y="237" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="17" fill="#F2F2F2">Londopy</text>
-<text x="232" y="236" font-family="Consolas, 'DejaVu Sans Mono', Menlo, monospace" font-size="12" fill="#6CB4F0">mintoolkit/mint #197</text>
-<text x="520" y="236" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#F2F2F2">Remove dead Code Sage link from README</text>
-<line x1="40" y1="276" x2="960" y2="276" stroke="#2E2E2E"/>
-<text x="40" y="266" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" fill="#A8A8A8">Nov 26</text>
-<text x="118" y="267" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="17" fill="#F2F2F2">Londopy</text>
-<text x="232" y="266" font-family="Consolas, 'DejaVu Sans Mono', Menlo, monospace" font-size="12" fill="#6CB4F0">mintoolkit/mint #196</text>
-<text x="520" y="266" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#F2F2F2">Fix Docker Hub link for container-transform.slim</text>
-<line x1="40" y1="306" x2="960" y2="306" stroke="#2E2E2E"/>
-<text x="40" y="296" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" fill="#A8A8A8">Nov 26</text>
-<text x="118" y="297" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="17" fill="#F2F2F2">Londopy</text>
-<text x="232" y="296" font-family="Consolas, 'DejaVu Sans Mono', Menlo, monospace" font-size="12" fill="#6CB4F0">mintoolkit/mint #194</text>
-<text x="520" y="296" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#F2F2F2">Fix typos in README and docs/proposal.md</text>
-<line x1="40" y1="336" x2="960" y2="336" stroke="#2E2E2E"/>
-<text x="40" y="326" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" fill="#A8A8A8">Nov 24</text>
-<text x="118" y="327" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="17" fill="#F2F2F2">Londopy</text>
-<text x="232" y="326" font-family="Consolas, 'DejaVu Sans Mono', Menlo, monospace" font-size="12" fill="#6CB4F0">ridgewarden-radar</text>
-<text x="520" y="326" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#F2F2F2">released v0.2.0</text>
-<line x1="40" y1="366" x2="960" y2="366" stroke="#2E2E2E"/>
-<text x="40" y="356" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" fill="#A8A8A8">Nov 24</text>
-<text x="118" y="357" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="17" fill="#F2F2F2">Londopy</text>
-<text x="232" y="356" font-family="Consolas, 'DejaVu Sans Mono', Menlo, monospace" font-size="12" fill="#6CB4F0">ridgewarden</text>
-<text x="520" y="356" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#F2F2F2">released v0.2.0</text>
+<rect width="1000" height="316" fill="#0B0B0B"/>
+<rect width="1000" height="44" fill="#000"/><text x="40" y="29" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#FFFFFF">Summit register</text><g transform="translate(670.6 14.0) scale(1.0000)"><rect width="16" height="16" rx="2.4" fill="#000" stroke="#5A5A5A" stroke-width="1.20"/><rect x="2.4" y="11.5" width="11.2" height="2.7" rx="1.3" fill="#fff"/><rect x="3.8" y="8.3" width="8" height="2.6" rx="1.3" fill="#fff"/><rect x="5.6" y="5.2" width="5.6" height="2.5" rx="1.2" fill="#fff"/><rect x="6.2" y="2.2" width="3.4" height="2.4" rx="1.2" fill="#fff"/></g><text x="693.6" y="26.5" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" fill="#BDBDBD">Commit</text><g transform="translate(753.4 14.0) scale(1.0000)"><rect width="16" height="16" rx="2.4" fill="#000" stroke="#5A5A5A" stroke-width="1.20"/><path d="M1.8 14L7.2 6.4L12.6 14Z" fill="#fff"/><path d="M7.2 6.4V1.8" stroke="#fff" stroke-width="1.2"/><path d="M7.2 1.8L12.4 3.4L7.2 5Z" fill="#fff"/></g><text x="776.4" y="26.5" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" fill="#BDBDBD">Release</text><g transform="translate(842.5 14.0) scale(1.0000)"><rect width="16" height="16" rx="2.4" fill="#000" stroke="#5A5A5A" stroke-width="1.20"/><path d="M4.2 14.2V11.6C4.2 8.2 8 8.4 8 5V3.4M11.8 14.2V11.6C11.8 8.2 8 8.4 8 5" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/><path d="M5.4 4.8L8 1.8L10.6 4.8Z" fill="#fff"/></g><text x="865.5" y="26.5" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" fill="#BDBDBD">Merged upstream</text>
+<text x="40" y="82" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#F2F2F2">Dec 1</text>
+<g transform="translate(100.0 68.0) scale(1.1250)"><rect width="16" height="16" rx="2.4" fill="#000" stroke="#5A5A5A" stroke-width="1.07"/><rect x="2.4" y="11.5" width="11.2" height="2.7" rx="1.3" fill="#fff"/><rect x="3.8" y="8.3" width="8" height="2.6" rx="1.3" fill="#fff"/><rect x="5.6" y="5.2" width="5.6" height="2.5" rx="1.2" fill="#fff"/><rect x="6.2" y="2.2" width="3.4" height="2.4" rx="1.2" fill="#fff"/></g>
+<text x="132" y="83" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="18" fill="#F2F2F2">python-libraries</text>
+<text x="450" y="82" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#A8A8A8">Add project index</text>
+<line x1="40" y1="94" x2="960" y2="94" stroke="#2E2E2E"/>
+<g transform="translate(100.0 102.0) scale(1.1250)"><rect width="16" height="16" rx="2.4" fill="#000" stroke="#5A5A5A" stroke-width="1.07"/><rect x="2.4" y="11.5" width="11.2" height="2.7" rx="1.3" fill="#fff"/><rect x="3.8" y="8.3" width="8" height="2.6" rx="1.3" fill="#fff"/><rect x="5.6" y="5.2" width="5.6" height="2.5" rx="1.2" fill="#fff"/><rect x="6.2" y="2.2" width="3.4" height="2.4" rx="1.2" fill="#fff"/></g>
+<text x="132" y="117" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="18" fill="#F2F2F2">socal-snowpack-sim</text>
+<text x="450" y="116" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#A8A8A8">Merge the closure on the map and the trailheads, parking, camps switch</text>
+<line x1="40" y1="128" x2="960" y2="128" stroke="#2E2E2E"/>
+<g transform="translate(100.0 136.0) scale(1.1250)"><rect width="16" height="16" rx="2.4" fill="#000" stroke="#5A5A5A" stroke-width="1.07"/><rect x="2.4" y="11.5" width="11.2" height="2.7" rx="1.3" fill="#fff"/><rect x="3.8" y="8.3" width="8" height="2.6" rx="1.3" fill="#fff"/><rect x="5.6" y="5.2" width="5.6" height="2.5" rx="1.2" fill="#fff"/><rect x="6.2" y="2.2" width="3.4" height="2.4" rx="1.2" fill="#fff"/></g>
+<text x="132" y="151" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="18" fill="#F2F2F2">socal-snowpack-sim</text>
+<text x="450" y="150" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#A8A8A8">Let a link bring the closure back after the notice is dismissed</text>
+<line x1="40" y1="162" x2="960" y2="162" stroke="#2E2E2E"/>
+<text x="40" y="184" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#F2F2F2">Nov 26</text>
+<g transform="translate(100.0 170.0) scale(1.1250)"><rect width="16" height="16" rx="2.4" fill="#000" stroke="#5A5A5A" stroke-width="1.07"/><path d="M4.2 14.2V11.6C4.2 8.2 8 8.4 8 5V3.4M11.8 14.2V11.6C11.8 8.2 8 8.4 8 5" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/><path d="M5.4 4.8L8 1.8L10.6 4.8Z" fill="#fff"/></g>
+<text x="132" y="185" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="18" fill="#F2F2F2">mintoolkit/mint<tspan dx="7" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-style="normal" font-size="11.5" fill="#A8A8A8">#197</tspan></text>
+<text x="450" y="184" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#A8A8A8">Remove dead Code Sage link from README</text>
+<line x1="40" y1="196" x2="960" y2="196" stroke="#2E2E2E"/>
+<g transform="translate(100.0 204.0) scale(1.1250)"><rect width="16" height="16" rx="2.4" fill="#000" stroke="#5A5A5A" stroke-width="1.07"/><path d="M4.2 14.2V11.6C4.2 8.2 8 8.4 8 5V3.4M11.8 14.2V11.6C11.8 8.2 8 8.4 8 5" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/><path d="M5.4 4.8L8 1.8L10.6 4.8Z" fill="#fff"/></g>
+<text x="132" y="219" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="18" fill="#F2F2F2">mintoolkit/mint<tspan dx="7" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-style="normal" font-size="11.5" fill="#A8A8A8">#196</tspan></text>
+<text x="450" y="218" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#A8A8A8">Fix Docker Hub link for container-transform.slim</text>
+<line x1="40" y1="230" x2="960" y2="230" stroke="#2E2E2E"/>
+<text x="40" y="252" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#F2F2F2">Nov 24</text>
+<g transform="translate(100.0 238.0) scale(1.1250)"><rect width="16" height="16" rx="2.4" fill="#000" stroke="#5A5A5A" stroke-width="1.07"/><path d="M1.8 14L7.2 6.4L12.6 14Z" fill="#fff"/><path d="M7.2 6.4V1.8" stroke="#fff" stroke-width="1.2"/><path d="M7.2 1.8L12.4 3.4L7.2 5Z" fill="#fff"/></g>
+<text x="132" y="253" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="18" fill="#F2F2F2">ridgewarden-radar</text>
+<text x="450" y="252" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#A8A8A8">released v0.2.0</text>
+<line x1="40" y1="264" x2="960" y2="264" stroke="#2E2E2E"/>
+<g transform="translate(100.0 272.0) scale(1.1250)"><rect width="16" height="16" rx="2.4" fill="#000" stroke="#5A5A5A" stroke-width="1.07"/><path d="M1.8 14L7.2 6.4L12.6 14Z" fill="#fff"/><path d="M7.2 6.4V1.8" stroke="#fff" stroke-width="1.2"/><path d="M7.2 1.8L12.4 3.4L7.2 5Z" fill="#fff"/></g>
+<text x="132" y="287" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="18" fill="#F2F2F2">ridgewarden</text>
+<text x="450" y="286" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#A8A8A8">released v0.2.0</text>
 </svg>
