@@ -14,7 +14,7 @@
 <text x="486" y="180" font-family="Consolas, 'DejaVu Sans Mono', Menlo, monospace" font-size="12" fill="#E6E6E6"><tspan fill="#6CB4F0" font-weight="bold">stars</tspan><tspan x="562">182</tspan></text>
 <text x="486" y="201" font-family="Consolas, 'DejaVu Sans Mono', Menlo, monospace" font-size="12" fill="#E6E6E6"><tspan fill="#6CB4F0" font-weight="bold">prs</tspan><tspan x="562">42 merged upstream, into 31 repos</tspan></text>
 <text x="486" y="222" font-family="Consolas, 'DejaVu Sans Mono', Menlo, monospace" font-size="12" fill="#E6E6E6"><tspan fill="#6CB4F0" font-weight="bold">commits</tspan><tspan x="562">2,380 in the last year</tspan></text>
-<text x="486" y="243" font-family="Consolas, 'DejaVu Sans Mono', Menlo, monospace" font-size="12" fill="#E6E6E6"><tspan fill="#6CB4F0" font-weight="bold">release</tspan><tspan x="562">ham-radio-tools v0.1.0, yesterday</tspan></text>
+<text x="486" y="243" font-family="Consolas, 'DejaVu Sans Mono', Menlo, monospace" font-size="12" fill="#E6E6E6"><tspan fill="#6CB4F0" font-weight="bold">release</tspan><tspan x="562">ham-radio-tools v0.1.0, 2 days ago</tspan></text>
 <text x="486" y="264" font-family="Consolas, 'DejaVu Sans Mono', Menlo, monospace" font-size="12" font-weight="bold" fill="#6CB4F0">langs</text>
 <rect x="562.0" y="254" width="112.6" height="11" fill="#dea584"/>
 <rect x="676.1" y="254" width="91.9" height="11" fill="#3572A5"/>
