@@ -28,12 +28,12 @@ Also: [patchnotes](https://github.com/Londopy/patchnotes) and [timefuzz](https:/
 ## Recently released
 
 <!--START_SECTION:releases-->
-- [ham-radio-tools](https://github.com/Londopy/ham-radio-tools) [`v0.1.0`](https://github.com/Londopy/ham-radio-tools/releases/tag/v0.1.0), 17 days ago
-- [ridgewarden-radar](https://github.com/Londopy/ridgewarden-radar) [`v0.2.0`](https://github.com/Londopy/ridgewarden-radar/releases/tag/v0.2.0), 25 days ago
-- [ridgewarden](https://github.com/Londopy/ridgewarden) [`v0.2.0`](https://github.com/Londopy/ridgewarden/releases/tag/v0.2.0), 25 days ago
-- [sitemon](https://github.com/Londopy/sitemon) [`v0.5.1`](https://github.com/Londopy/sitemon/releases/tag/v0.5.1), 25 days ago
-- [undervoice](https://github.com/Londopy/undervoice) [`v0.6.0`](https://github.com/Londopy/undervoice/releases/tag/v0.6.0), 25 days ago
-- [wsprpool](https://github.com/Londopy/wsprpool) [`v0.3.0`](https://github.com/Londopy/wsprpool/releases/tag/v0.3.0), 25 days ago
+- [ham-radio-tools](https://github.com/Londopy/ham-radio-tools) [`v0.1.0`](https://github.com/Londopy/ham-radio-tools/releases/tag/v0.1.0), 18 days ago
+- [ridgewarden-radar](https://github.com/Londopy/ridgewarden-radar) [`v0.2.0`](https://github.com/Londopy/ridgewarden-radar/releases/tag/v0.2.0), 26 days ago
+- [ridgewarden](https://github.com/Londopy/ridgewarden) [`v0.2.0`](https://github.com/Londopy/ridgewarden/releases/tag/v0.2.0), 26 days ago
+- [sitemon](https://github.com/Londopy/sitemon) [`v0.5.1`](https://github.com/Londopy/sitemon/releases/tag/v0.5.1), 26 days ago
+- [undervoice](https://github.com/Londopy/undervoice) [`v0.6.0`](https://github.com/Londopy/undervoice/releases/tag/v0.6.0), 26 days ago
+- [wsprpool](https://github.com/Londopy/wsprpool) [`v0.3.0`](https://github.com/Londopy/wsprpool/releases/tag/v0.3.0), 26 days ago
 <!--END_SECTION:releases-->
 
 ## Contact
