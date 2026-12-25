@@ -28,7 +28,7 @@ Also: [patchnotes](https://github.com/Londopy/patchnotes) and [timefuzz](https:/
 ## Recently released
 
 <!--START_SECTION:releases-->
-- [ham-radio-tools](https://github.com/Londopy/ham-radio-tools) [`v0.1.0`](https://github.com/Londopy/ham-radio-tools/releases/tag/v0.1.0), 22 days ago
+- [ham-radio-tools](https://github.com/Londopy/ham-radio-tools) [`v0.1.0`](https://github.com/Londopy/ham-radio-tools/releases/tag/v0.1.0), 23 days ago
 - [ridgewarden-radar](https://github.com/Londopy/ridgewarden-radar) [`v0.2.0`](https://github.com/Londopy/ridgewarden-radar/releases/tag/v0.2.0), last month
 - [ridgewarden](https://github.com/Londopy/ridgewarden) [`v0.2.0`](https://github.com/Londopy/ridgewarden/releases/tag/v0.2.0), last month
 - [sitemon](https://github.com/Londopy/sitemon) [`v0.5.1`](https://github.com/Londopy/sitemon/releases/tag/v0.5.1), last month
